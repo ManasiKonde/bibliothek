@@ -25,7 +25,7 @@ function passwordLabel(score: number) {
 }
 
 export default function Signup() {
-  const { signup } = useAuth();
+  const { signup, resendConfirmation } = useAuth();
   const router = useRouter();
 
   const [name, setName] = useState("");
@@ -35,6 +35,8 @@ export default function Signup() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resendNote, setResendNote] = useState<string | null>(null);
 
   const trimmedName = name.trim();
   const trimmedEmail = email.trim();
@@ -86,9 +88,58 @@ export default function Signup() {
       return;
     }
 
+    if (res.needsConfirmation) {
+      setPassword("");
+      setResendNote(null);
+      setSentTo(trimmedEmail);
+      return;
+    }
+
     // Go to tabs (Auth layout may also redirect, but this feels snappier)
     router.replace("/(tabs)");
   };
+
+  const onResend = async () => {
+    if (!sentTo) return;
+    setResendNote(null);
+    setLoading(true);
+    const res = await resendConfirmation(sentTo);
+    setLoading(false);
+    setResendNote(res.ok ? "Email sent again." : res.error || "Could not resend the email.");
+  };
+
+  if (sentTo) {
+    return (
+      <View style={styles.container}>
+        <Text style={styles.title}>Check your email</Text>
+        <Text style={styles.small}>
+          We sent a confirmation link to {sentTo}. Open it, then come back here and log in. If you
+          can&apos;t find it, check your spam folder.
+        </Text>
+        <Text style={styles.small}>Already have an account with this email? Just log in.</Text>
+        {resendNote ? <Text style={styles.small}>{resendNote}</Text> : null}
+
+        <Pressable
+          accessibilityRole="button"
+          style={styles.button}
+          onPress={() => router.replace("/(auth)/login")}
+        >
+          <Text style={styles.buttonText}>Go to login</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          style={[styles.button, loading && styles.buttonDisabled]}
+          onPress={onResend}
+          disabled={loading}
+        >
+          <Text style={styles.buttonText}>{loading ? "Sending..." : "Resend email"}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setSentTo(null)}>
+          <Text style={[styles.small, styles.link]}>Use a different email</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>

@@ -24,7 +24,8 @@ type AuthContextType = {
     name: string,
     email: string,
     password: string
-  ) => Promise<{ ok: boolean; error?: string }>;
+  ) => Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean }>;
+  resendConfirmation: (email: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateName: (name: string) => Promise<void>;
   updateLocation: (location: string) => Promise<void>;
@@ -98,9 +99,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (error) return { ok: false, error: error.message };
-    const u = data.session?.user ?? data.user;
-    if (u) setUser(mapUser(u));
+    // Without a session the email is still unconfirmed, so the user is not logged in yet.
+    if (!data.session) return { ok: true, needsConfirmation: true };
+    setUser(mapUser(data.session.user));
     return { ok: true };
+  };
+
+  const resendConfirmation = async (email: string) => {
+    const { error } = await supabase.auth.resend({ type: "signup", email });
+    return error ? { ok: false, error: error.message } : { ok: true };
   };
 
   const login = async (email: string, password: string) => {
@@ -109,6 +116,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       password,
     });
 
+    if (error?.code === "email_not_confirmed") {
+      return {
+        ok: false,
+        error: "Please confirm your email first. Open the link we sent you, then log in.",
+      };
+    }
     if (error) return { ok: false, error: error.message };
     if (data.session?.user) setUser(mapUser(data.session.user));
     return { ok: true };
@@ -149,6 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         initializing,
         login,
         signup,
+        resendConfirmation,
         logout,
         updateName,
         updateLocation,
