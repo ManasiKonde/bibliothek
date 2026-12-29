@@ -40,6 +40,12 @@
     },
     "ios": {
       "bundleIdentifier": "com.anonymous.bibliothek"
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "7d4f3347-4a11-4ed9-9e15-788bd0947ea2"
+      }
     }
   }
 }
