@@ -407,7 +407,7 @@ export default function BookDetails() {
           </View>
         )}
 
-        {user ? (
+        {user && !isSeller ? (
           alreadyReviewed ? (
             <View style={styles.writeReviewCard}>
               <Text style={styles.alreadyReviewedText}>You already reviewed this book.</Text>

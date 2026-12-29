@@ -71,7 +71,6 @@ type BookContextType = {
   ) => Promise<boolean>;
   updateRentalStatus: (rentalId: string, status: RentalStatus) => Promise<boolean>;
   refreshRentalOverdueStatus: () => Promise<void>;
-  recordRentalViolation: (buyerId: string, type: "warning" | "restrict" | "block") => Promise<boolean>;
   getRentalTransactions: (rentalId: string) => Promise<{ type: string; amount_paise: number; notes: string | null; created_at: string }[]>;
 }
 
@@ -676,34 +675,6 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
-  const recordRentalViolation = async (
-    buyerId: string,
-    _type: "warning" | "restrict" | "block"
-  ): Promise<boolean> => {
-    const { data: existing } = await supabase
-      .from("rental_violations")
-      .select("warning_count")
-      .eq("user_id", buyerId)
-      .maybeSingle();
-    const count = (existing as { warning_count?: number } | null)?.warning_count ?? 0;
-    const newCount = count + 1;
-    const updates: Record<string, unknown> = {
-      warning_count: newCount,
-      updated_at: new Date().toISOString(),
-    };
-    if (newCount >= 5) updates.blocked = true;
-    else if (newCount >= 3) {
-      const restrictUntil = new Date();
-      restrictUntil.setDate(restrictUntil.getDate() + 7);
-      updates.restricted_until = restrictUntil.toISOString();
-    }
-    const { error } = await supabase.from("rental_violations").upsert(
-      { user_id: buyerId, ...updates },
-      { onConflict: "user_id" }
-    );
-    return !error;
-  };
-
   const updateRentalStatus = async (rentalId: string, status: RentalStatus): Promise<boolean> => {
     const { error } = await supabase
       .from("rentals")
@@ -742,7 +713,6 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       updateRentalStatus,
       refreshRentalOverdueStatus,
       getRentalTransactions,
-      recordRentalViolation,
     }),
     [books, loading, wishlist, addBook, clearAllBooks, deleteBook, getConversations, getMessages, getOrdersForUser, getRentalsForUser, getUnreadCount, isWishlisted, markAsSold, markMessagesAsRead, sendMessage]
   );

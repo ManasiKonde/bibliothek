@@ -45,7 +45,6 @@ export default function RentalDetailScreen() {
     getRentalsForUser,
     getRentalTransactions,
     markRentalReturned,
-    recordRentalViolation,
   } = useBooks();
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -162,10 +161,6 @@ export default function RentalDetailScreen() {
     const returned = new Date(returnDate);
     const daysLate = Math.max(0, Math.ceil((returned.getTime() - due.getTime()) / (24 * 60 * 60 * 1000)));
     const lateFee = daysLate * rental.late_penalty_per_day;
-
-    if (daysLate > 0) {
-      recordRentalViolation(rental.buyer_id, "warning").catch(() => {});
-    }
 
     if (lateFee > 0) {
       Alert.alert(
@@ -287,29 +282,6 @@ export default function RentalDetailScreen() {
             >
               <Text style={styles.primaryBtnText}>{uploading ? "Uploading..." : "Mark as returned"}</Text>
             </Pressable>
-            <Pressable
-              style={styles.reportBtn}
-              onPress={() => {
-                Alert.alert(
-                  "Report violation",
-                  "Record a warning for this renter (e.g. late return, damage)?",
-                  [
-                    { text: "Cancel", style: "cancel" },
-                    {
-                      text: "Report",
-                      onPress: () => {
-                        recordRentalViolation(rental.buyer_id, "warning").then((ok) => {
-                          if (ok) Alert.alert("Reported", "Warning recorded.");
-                          else Alert.alert("Error", "Could not record.");
-                        });
-                      },
-                    },
-                  ]
-                );
-              }}
-            >
-              <Text style={styles.reportBtnText}>Report violation</Text>
-            </Pressable>
           </>
         ) : null}
 
@@ -357,15 +329,6 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: { color: "white", fontWeight: "900", fontSize: 16 },
   btnDisabled: { opacity: 0.6 },
-  reportBtn: {
-    marginTop: 8,
-    paddingVertical: 12,
-    borderRadius: 14,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#dc2626",
-  },
-  reportBtnText: { fontSize: 14, fontWeight: "700", color: "#dc2626" },
   txRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 6 },
   txType: { fontSize: 14, color: "#333", textTransform: "capitalize" },
   txAmount: { fontSize: 14, fontWeight: "700", color: "#0F3D3E" },
