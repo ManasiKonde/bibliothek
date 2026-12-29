@@ -1,6 +1,6 @@
-import { CheckoutComingSoon } from "@/components/checkout-coming-soon";
+import { RequestForm } from "@/components/request-form";
 import React from "react";
 
 export default function RentCheckoutScreen() {
-  return <CheckoutComingSoon mode="rent" />;
+  return <RequestForm mode="rent" />;
 }

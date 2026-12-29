@@ -275,9 +275,9 @@ export default function BookDetails() {
               {String(book.condition ?? "Condition")}
             </Text>
           </View>
-          {sold ? (
+          {sold || book.rented ? (
             <View style={styles.soldChip}>
-              <Text style={styles.soldChipText}>Sold</Text>
+              <Text style={styles.soldChipText}>{sold ? "Sold" : "Rented out"}</Text>
             </View>
           ) : null}
         </View>
@@ -349,20 +349,20 @@ export default function BookDetails() {
           </View>
         ) : null}
 
-        {!sold && !isSeller ? (
+        {!sold && !book.rented && !isSeller ? (
           book.listing_type === "rent" ? (
             <Pressable
               style={styles.buyBtn}
               onPress={() => router.push({ pathname: "/rent-checkout/[id]", params: { id: book.id } })}
             >
-              <Text style={styles.buyText}>Rent this book</Text>
+              <Text style={styles.buyText}>Request to rent</Text>
             </Pressable>
           ) : (
             <Pressable
               style={styles.buyBtn}
               onPress={() => router.push(`/checkout/${book.id}`)}
             >
-              <Text style={styles.buyText}>Buy Now</Text>
+              <Text style={styles.buyText}>Request to buy</Text>
             </Pressable>
           )
         ) : null}

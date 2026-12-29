@@ -18,7 +18,7 @@ const FAQS = [
   },
   {
     q: "How do I buy or rent a book?",
-    a: "Buying and renting in the app are coming soon. For now, tap Message seller on a book page and arrange it directly.",
+    a: "Open a book and tap Request to buy or Request to rent. The seller accepts or declines. You then agree on payment and handover in chat and pay the seller directly. For a rental, the period starts when you confirm that you have the book.",
   },
   {
     q: "Can I return a book?",

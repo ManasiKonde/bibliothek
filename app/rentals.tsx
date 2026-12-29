@@ -29,6 +29,14 @@ function formatDate(iso: string): string {
 
 function statusLabel(s: RentalStatus): string {
   switch (s) {
+    case "requested":
+      return "Requested";
+    case "declined":
+      return "Declined";
+    case "cancelled":
+      return "Cancelled";
+    case "accepted":
+      return "Accepted";
     case "active":
       return "Active";
     case "overdue":
@@ -40,6 +48,15 @@ function statusLabel(s: RentalStatus): string {
     default:
       return s;
   }
+}
+
+function rentalSummary(r: Rental, userId: string): string {
+  const lending = r.seller_id === userId;
+  if (r.status === "requested" && lending) return `${r.buyer_name ?? "Someone"} wants to rent this. Tap to answer.`;
+  const due = r.extended_due_date ?? r.due_date;
+  return [lending ? "Lending" : "Borrowing", due ? `Due: ${formatDate(due)}` : null, statusLabel(r.status)]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export default function RentalsScreen() {
@@ -88,7 +105,7 @@ export default function RentalsScreen() {
       ) : rentals.length === 0 ? (
         <View style={styles.center}>
           <Text style={styles.muted}>No rentals yet.</Text>
-          <Text style={styles.mutedSmall}>Renting in the app is coming soon.</Text>
+          <Text style={styles.mutedSmall}>Books you borrow or lend will appear here.</Text>
         </View>
       ) : (
         <FlatList
@@ -102,7 +119,7 @@ export default function RentalsScreen() {
               <View style={styles.rowContent}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{r.book_title ?? "Book"}</Text>
                 <Text style={styles.rowMeta}>
-                  {r.seller_id === user.id ? "Lent" : "Borrowed"} · Due: {formatDate(r.extended_due_date ?? r.due_date)} · {statusLabel(r.status)}
+                  {rentalSummary(r, user.id)}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#666" />

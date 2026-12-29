@@ -1,6 +1,7 @@
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Order, OrderStatus } from "@/src/types/models";
+import { RequestActions } from "@/components/request-actions";
 import { Ionicons } from "@expo/vector-icons";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
@@ -23,6 +24,12 @@ function formatDate(s: string): string {
 
 function statusLabel(status: OrderStatus): string {
   switch (status) {
+    case "requested":
+      return "Requested";
+    case "declined":
+      return "Declined";
+    case "cancelled":
+      return "Cancelled";
     case "completed":
     case "confirmed":
       return "Order confirmed";
@@ -44,6 +51,11 @@ function statusLabel(status: OrderStatus): string {
 function getTimelineSteps({ status, delivered_at }: Order): OrderStatus[] {
   const arrived: OrderStatus[] = delivered_at ? ["delivered"] : [];
   switch (status) {
+    case "requested":
+      return ["requested"];
+    case "declined":
+    case "cancelled":
+      return ["requested", status];
     case "shipped":
       return ["confirmed", "shipped"];
     case "delivered":
@@ -151,6 +163,7 @@ export default function OrderDetailScreen() {
             )}
             <View style={styles.bookInfo}>
               <Text style={styles.bookTitle}>{order.book_title}</Text>
+              {order.price != null ? <Text style={styles.price}>₹ {order.price}</Text> : null}
               <Text style={styles.muted}>Placed {formatDate(order.created_at)}</Text>
               {book ? (
                 <Link href={`/book/${order.book_id}`} asChild>
@@ -180,27 +193,11 @@ export default function OrderDetailScreen() {
 
         <Text style={styles.sectionTitle}>{isBuyer ? "Seller" : "Buyer"}</Text>
         <View style={styles.card}>
-          <Text style={styles.partyName}>{isBuyer ? "You bought from" : "Sold to"}</Text>
+          <Text style={styles.partyName}>{isBuyer ? "Seller's name" : "Buyer's name"}</Text>
           <Text style={styles.partyValue}>{isBuyer ? (book?.seller?.name ?? "Seller") : order.buyer_name}</Text>
         </View>
 
-        {(order.delivery_address ?? order.delivery_pincode) ? (
-          <>
-            <Text style={styles.sectionTitle}>Delivery</Text>
-            <View style={styles.card}>
-              <Text style={styles.partyName}>Delivery address</Text>
-              <Text style={styles.partyValue}>
-                {[order.delivery_address, order.delivery_city, order.delivery_pincode].filter(Boolean).join(", ")}
-              </Text>
-              {order.delivery_phone ? (
-                <Text style={styles.muted}>Contact: {order.delivery_phone}</Text>
-              ) : null}
-              <Text style={styles.deliveryMessage}>
-                The buyer and seller arrange delivery directly.
-              </Text>
-            </View>
-          </>
-        ) : null}
+        <RequestActions kind="order" item={order} userId={user.id} onChanged={load} />
 
         {order.return_reason ? (
           <>
@@ -266,6 +263,7 @@ const styles = StyleSheet.create({
   coverFallbackText: { fontSize: 11, color: "#666", fontWeight: "700" },
   bookInfo: { flex: 1 },
   bookTitle: { fontSize: 16, fontWeight: "900", color: "#0F3D3E" },
+  price: { fontSize: 16, fontWeight: "800", color: "#0F3D3E", marginTop: 4 },
   linkText: { fontSize: 14, fontWeight: "800", color: "#0F3D3E", marginTop: 6, textDecorationLine: "underline" },
   timelineCard: {
     backgroundColor: "white",
@@ -286,7 +284,6 @@ const styles = StyleSheet.create({
   timelineLabel: { fontSize: 14, fontWeight: "700", color: "#0F3D3E" },
   partyName: { fontSize: 12, color: "#666", marginBottom: 4 },
   partyValue: { fontSize: 16, fontWeight: "800", color: "#0F3D3E" },
-  deliveryMessage: { fontSize: 13, color: "#666", marginTop: 8, fontStyle: "italic" },
   returnReasonText: { fontSize: 14, color: "#444", lineHeight: 20 },
   backBtn: {
     marginTop: 24,

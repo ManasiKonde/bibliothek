@@ -1,6 +1,7 @@
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Rental, RentalStatus } from "@/src/types/models";
+import { RequestActions } from "@/components/request-actions";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -30,6 +31,10 @@ function formatDate(iso: string): string {
 
 function statusLabel(s: RentalStatus): string {
   switch (s) {
+    case "requested": return "Requested";
+    case "accepted": return "Accepted, waiting for handover";
+    case "declined": return "Declined";
+    case "cancelled": return "Cancelled";
     case "active": return "Active";
     case "overdue": return "Overdue";
     case "completed": return "Completed";
@@ -149,7 +154,7 @@ export default function RentalDetailScreen() {
 
   const confirmMarkReturned = (returnImageUrls: string[]) => {
     const returnDate = new Date().toISOString();
-    const due = new Date(rental.extended_due_date ?? rental.due_date);
+    const due = new Date(dueDate ?? returnDate);
     const returned = new Date(returnDate);
     const daysLate = Math.max(0, Math.ceil((returned.getTime() - due.getTime()) / (24 * 60 * 60 * 1000)));
     const lateFee = daysLate * rental.late_penalty_per_day;
@@ -211,12 +216,14 @@ export default function RentalDetailScreen() {
         <View style={styles.block}>
           <Text style={styles.blockTitle}>Status</Text>
           <Text style={styles.statusText}>{statusLabel(rental.status)}</Text>
+          {!isBuyer ? <Text style={styles.row}>Renter: {rental.buyer_name ?? "Reader"}</Text> : null}
         </View>
 
         <View style={styles.block}>
           <Text style={styles.blockTitle}>Dates</Text>
-          <Text style={styles.row}>Start: {rental.start_date ? formatDate(rental.start_date) : "—"}</Text>
-          <Text style={styles.row}>Due: {formatDate(dueDate)}</Text>
+          <Text style={styles.row}>Rental period: {rental.rental_days} days</Text>
+          {rental.start_date ? <Text style={styles.row}>Start: {formatDate(rental.start_date)}</Text> : null}
+          {dueDate ? <Text style={styles.row}>Due: {formatDate(dueDate)}</Text> : null}
           {rental.return_date ? (
             <Text style={styles.row}>Returned: {formatDate(rental.return_date)}</Text>
           ) : null}
@@ -267,6 +274,8 @@ export default function RentalDetailScreen() {
             </Pressable>
           </>
         ) : null}
+
+        <RequestActions kind="rental" item={rental} userId={user.id} onChanged={load} />
 
         <View style={{ height: 24 }} />
       </ScrollView>

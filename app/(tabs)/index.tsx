@@ -32,12 +32,13 @@ function getConditionStyle(condition?: string) {
 
 export default function HomeScreen() {
   const { user } = useAuth();
-  const { books, loading, booksError, fetchBooks, getUnreadCount } = useBooks();
+  const { books, loading, booksError, fetchBooks, getUnreadCount, getPendingRequests } = useBooks();
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [selectedCondition, setSelectedCondition] = useState<string>("All");
   const [sortOrder, setSortOrder] = useState<"none" | "asc" | "desc">("none");
   const [unreadCount, setUnreadCount] = useState(0);
+  const [pending, setPending] = useState({ orders: 0, rentals: 0 });
   const [refreshing, setRefreshing] = useState(false);
 
   const onRefresh = async () => {
@@ -50,10 +51,12 @@ export default function HomeScreen() {
     useCallback(() => {
       if (!user?.id) {
         setUnreadCount(0);
+        setPending({ orders: 0, rentals: 0 });
         return;
       }
       getUnreadCount().then(setUnreadCount);
-    }, [user?.id, getUnreadCount])
+      getPendingRequests().then(setPending);
+    }, [user?.id, getUnreadCount, getPendingRequests])
   );
 
   const filtered = useMemo(() => {
@@ -139,6 +142,22 @@ export default function HomeScreen() {
           </View>
         </Pressable>
       </View>
+
+      {([["orders", "purchase"], ["rentals", "rental"]] as const).map(([key, word]) =>
+        pending[key] > 0 ? (
+          <Pressable
+            key={key}
+            style={styles.requestBanner}
+            accessibilityRole="button"
+            onPress={() => router.push(key === "orders" ? "/orders" : "/rentals")}
+          >
+            <Text style={styles.requestBannerText}>
+              {pending[key]} {word} {pending[key] === 1 ? "request" : "requests"} waiting for your answer
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color="white" />
+          </Pressable>
+        ) : null
+      )}
 
       <View style={styles.searchWrap}>
         <TextInput
@@ -235,9 +254,9 @@ export default function HomeScreen() {
                         <Text style={styles.chipText}>For rent</Text>
                       </View>
                     ) : null}
-                    {item.sold ? (
+                    {item.sold || item.rented ? (
                       <View style={styles.soldChip}>
-                        <Text style={styles.soldChipText}>Sold</Text>
+                        <Text style={styles.soldChipText}>{item.sold ? "Sold" : "Rented out"}</Text>
                       </View>
                     ) : null}
                     {item.flags?.length === 0 ? (
@@ -352,6 +371,17 @@ const styles = StyleSheet.create({
 
   chipBase: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
   chipText: { fontSize: 12, fontWeight: "800", color: "#111" },
+  requestBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "#0F3D3E",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 12,
+  },
+  requestBannerText: { color: "white", fontWeight: "800", flex: 1 },
   soldChip: {
     paddingHorizontal: 10,
     paddingVertical: 6,

@@ -247,7 +247,7 @@ export default function ProfileScreen() {
                 </Text>
                 <Text style={styles.muted}>
                   {item.condition} • ₹ {item.price}
-                  {item.sold ? " • Sold" : item.listing_type === "rent" ? " • For rent" : ""}
+                  {item.sold ? " • Sold" : item.rented ? " • Rented out" : item.listing_type === "rent" ? " • For rent" : ""}
                 </Text>
               </View>
             </Pressable>

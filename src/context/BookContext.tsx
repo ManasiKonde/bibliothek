@@ -16,6 +16,7 @@ import type {
   Conversation,
   ListingType,
   Message,
+  DeliveryDetails,
   Order,
   OrderStatus,
   Rental,
@@ -44,6 +45,19 @@ type BookContextType = {
   toggleWishlist: (bookId: string) => void;
   isWishlisted: (bookId: string) => boolean;
   clearWishlist: () => void;
+  /** Asks the seller to sell or rent a book. */
+  requestBook: (
+    bookId: string,
+    mode: "buy" | "rent",
+    delivery: DeliveryDetails
+  ) => Promise<Result & { id?: string }>;
+  changeOrder: (orderId: string, status: "confirmed" | "declined" | "cancelled") => Promise<Result>;
+  changeRental: (
+    rentalId: string,
+    status: "accepted" | "declined" | "cancelled" | "active"
+  ) => Promise<Result>;
+  /** Requests waiting for the signed-in seller's answer. */
+  getPendingRequests: () => Promise<{ orders: number; rentals: number }>;
   getOrdersForUser: (userId: string) => Promise<Order[]>;
   requestReturn: (orderId: string, reason?: string) => Promise<boolean>;
   setOrderReturnStatus: (
@@ -73,7 +87,6 @@ type BookContextType = {
     returnImages?: string[],
     options?: { lateFee?: number; damageFee?: number }
   ) => Promise<boolean>;
-  updateRentalStatus: (rentalId: string, status: RentalStatus) => Promise<boolean>;
   refreshRentalOverdueStatus: () => Promise<void>;
   getRentalTransactions: (rentalId: string) => Promise<{ type: string; amount_paise: number; notes: string | null; created_at: string }[]>;
 }
@@ -121,6 +134,7 @@ function mapRowToBook(row: Record<string, unknown>): Book {
     },
     reviews: [],
     sold: !!(row.sold_at != null && row.sold_at !== ""),
+    rented: row.rented_out === true,
     listing_type: listingType,
     rental_days: row.rental_days != null ? Number(row.rental_days) : undefined,
     usage_rules: row.usage_rules != null ? String(row.usage_rules) : undefined,
@@ -142,6 +156,7 @@ function mapRowToOrder(row: Record<string, unknown>): Order {
     book_title: String(row.book_title ?? ""),
     seller_id: String(row.seller_id ?? ""),
     status: (row.status as OrderStatus) ?? "completed",
+    price: row.price != null ? Number(row.price) : undefined,
     return_reason: row.return_reason != null ? String(row.return_reason) : undefined,
     created_at: String(row.created_at ?? ""),
     delivered_at: row.delivered_at != null ? String(row.delivered_at) : undefined,
@@ -173,7 +188,7 @@ function mapRowToRental(row: Record<string, unknown>): Rental {
     late_fee_charged: Number(row.late_fee_charged ?? 0),
     damage_fee_charged: Number(row.damage_fee_charged ?? 0),
     start_date: row.start_date != null ? String(row.start_date) : null,
-    due_date: String(row.due_date ?? ""),
+    due_date: row.due_date != null ? String(row.due_date) : null,
     return_date: row.return_date != null ? String(row.return_date) : null,
     extended_due_date: row.extended_due_date != null ? String(row.extended_due_date) : null,
     status: (row.status as RentalStatus) ?? "active",
@@ -189,6 +204,13 @@ function mapRowToRental(row: Record<string, unknown>): Rental {
     delivery_lat: row.delivery_lat != null ? Number(row.delivery_lat) : null,
     delivery_lng: row.delivery_lng != null ? Number(row.delivery_lng) : null,
   };
+}
+
+type Result = { ok: boolean; error?: string };
+
+/** The database writes P0001 messages for users; anything else is technical. */
+function userMessage(error: { code?: string; message: string } | null): string | undefined {
+  return error?.code === "P0001" ? error.message : undefined;
 }
 
 export function BookProvider({ children }: { children: React.ReactNode }) {
@@ -405,6 +427,85 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
 
   const clearWishlist = useCallback(() => setSaved((prev) => ({ ...prev, ids: [] })), []);
 
+
+  const requestBook = useCallback(async (
+    bookId: string,
+    mode: "buy" | "rent",
+    delivery: DeliveryDetails
+  ): Promise<Result & { id?: string }> => {
+    // The database fills in the buyer, seller, price, terms and status.
+    const { data, error } = await supabase
+      .from(mode === "rent" ? "rentals" : "orders")
+      .insert({
+        book_id: bookId,
+        buyer_name: user?.name?.trim() || "Reader",
+        delivery_address: delivery.address ?? null,
+        delivery_city: delivery.city ?? null,
+        delivery_pincode: delivery.pincode ?? null,
+        delivery_phone: delivery.phone ?? null,
+      })
+      .select("id")
+      .single();
+    if (error) {
+      console.error("Request error:", error.message);
+      const already = error.code === "23505" ? "You have already sent a request for this book." : undefined;
+      return { ok: false, error: already ?? userMessage(error) };
+    }
+    return { ok: true, id: String(data.id) };
+  }, [user?.name]);
+
+  const changeStatus = useCallback(async (
+    table: "orders" | "rentals",
+    rowId: string,
+    status: string,
+    from: string[]
+  ): Promise<Result> => {
+    const { data, error } = await supabase
+      .from(table)
+      .update({ status })
+      .eq("id", rowId)
+      .in("status", from)
+      .select("id");
+    if (error) {
+      console.error("Change status error:", error.message);
+      return { ok: false, error: userMessage(error) };
+    }
+    if (!data.length) return { ok: false, error: "This was already changed. The latest status is shown now." };
+    // Accepting or cancelling also changes the listing.
+    await fetchBooks();
+    return { ok: true };
+  }, [fetchBooks]);
+
+  const changeOrder = useCallback(
+    (orderId: string, status: "confirmed" | "declined" | "cancelled") =>
+      changeStatus("orders", orderId, status, status === "cancelled" ? ["requested", "confirmed"] : ["requested"]),
+    [changeStatus]
+  );
+
+  const changeRental = useCallback(
+    (rentalId: string, status: "accepted" | "declined" | "cancelled" | "active") =>
+      changeStatus(
+        "rentals",
+        rentalId,
+        status,
+        status === "cancelled" ? ["requested", "accepted"] : status === "active" ? ["accepted"] : ["requested"]
+      ),
+    [changeStatus]
+  );
+
+  const getPendingRequests = useCallback(async () => {
+    if (!userId) return { orders: 0, rentals: 0 };
+    const count = async (table: "orders" | "rentals") => {
+      const { count: n } = await supabase
+        .from(table)
+        .select("id", { count: "exact", head: true })
+        .eq("seller_id", userId)
+        .eq("status", "requested");
+      return n ?? 0;
+    };
+    const [orders, rentals] = await Promise.all([count("orders"), count("rentals")]);
+    return { orders, rentals };
+  }, [userId]);
 
   const getOrdersForUser = useCallback(async (userId: string): Promise<Order[]> => {
     const { data, error } = await supabase
@@ -685,6 +786,7 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     if (options?.damageFee != null) updates.damage_fee_charged = options.damageFee;
     const { data, error } = await supabase.from("rentals").update(updates).eq("id", rentalId).select("id");
     if (error || !data.length) return false;
+    fetchBooks(); // The book can be rented again.
     if (options?.lateFee != null && options.lateFee > 0) {
       await supabase.from("rental_transactions").insert({
         rental_id: rentalId,
@@ -702,7 +804,7 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       });
     }
     return true;
-  }, []);
+  }, [fetchBooks]);
 
 
   const getRentalTransactions = useCallback(async (
@@ -722,14 +824,6 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const updateRentalStatus = useCallback(async (rentalId: string, status: RentalStatus): Promise<boolean> => {
-    const { error } = await supabase
-      .from("rentals")
-      .update({ status, updated_at: new Date().toISOString() })
-      .eq("id", rentalId);
-    return !error;
-  }, []);
-
   const value = useMemo(
     () => ({
       books,
@@ -746,6 +840,10 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       toggleWishlist,
       isWishlisted,
       clearWishlist,
+      requestBook,
+      changeOrder,
+      changeRental,
+      getPendingRequests,
       getOrdersForUser,
       requestReturn,
       setOrderReturnStatus,
@@ -758,11 +856,10 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       getRentalsForUser,
       getViolationStatus,
       markRentalReturned,
-      updateRentalStatus,
       refreshRentalOverdueStatus,
       getRentalTransactions,
     }),
-    [books, loading, booksError, wishlist, clearWishlist, toggleWishlist, fetchBooks, addBook, deleteBook, markAsSold, getReviews, addReview, clearAllBooks, getOrdersForUser, requestReturn, setOrderReturnStatus, getMessages, getConversations, getUnreadCount, markMessagesAsRead, sendMessage, updateOrderStatus, refreshRentalOverdueStatus, getRentalsForUser, getViolationStatus, markRentalReturned, getRentalTransactions, updateRentalStatus, isWishlisted]
+    [books, loading, booksError, wishlist, clearWishlist, toggleWishlist, fetchBooks, addBook, deleteBook, markAsSold, getReviews, addReview, clearAllBooks, getOrdersForUser, requestReturn, setOrderReturnStatus, getMessages, getConversations, getUnreadCount, markMessagesAsRead, sendMessage, updateOrderStatus, refreshRentalOverdueStatus, getRentalsForUser, getViolationStatus, markRentalReturned, getRentalTransactions, isWishlisted, requestBook, changeOrder, changeRental, getPendingRequests]
   );
 
   return <BookContext.Provider value={value}>{children}</BookContext.Provider>;

@@ -46,6 +46,12 @@ function formatDate(s: string): string {
 
 function statusLabel(status: Order["status"]): string {
   switch (status) {
+    case "requested":
+      return "Requested";
+    case "declined":
+      return "Declined";
+    case "cancelled":
+      return "Cancelled";
     case "completed":
     case "confirmed":
       return "Order confirmed";
@@ -113,8 +119,12 @@ export default function OrdersScreen() {
     () =>
       orders.filter(
         (o) =>
-          o.seller_id === user?.id && o.status !== "return_requested"
+          o.seller_id === user?.id && o.status !== "return_requested" && o.status !== "requested"
       ),
+    [orders, user?.id]
+  );
+  const purchaseRequests = useMemo(
+    () => orders.filter((o) => o.seller_id === user?.id && o.status === "requested"),
     [orders, user?.id]
   );
 
@@ -207,6 +217,25 @@ export default function OrdersScreen() {
         }
       >
 
+        {purchaseRequests.length > 0 ? (
+          <>
+            <Text style={styles.sectionTitle}>Purchase requests</Text>
+            {purchaseRequests.map((o) => (
+              <Pressable
+                key={o.id}
+                style={styles.card}
+                onPress={() => router.push({ pathname: "/order/[id]", params: { id: o.id } })}
+              >
+                <Text style={styles.bookTitle}>{o.book_title}</Text>
+                <Text style={styles.muted}>
+                  {o.buyer_name} wants to buy this{o.price != null ? ` for ₹ ${o.price}` : ""}
+                </Text>
+                <Text style={styles.statusMessage}>Tap to accept or decline</Text>
+              </Pressable>
+            ))}
+          </>
+        ) : null}
+
         {returnRequestsForMe.length > 0 ? (
           <>
             <Text style={styles.sectionTitle}>Return requests (as seller)</Text>
@@ -265,7 +294,7 @@ export default function OrdersScreen() {
                 <Text style={styles.muted}>
                   Buyer: {o.buyer_name} · {formatDate(o.created_at)} · {statusLabel(o.status)}
                 </Text>
-                {o.status === "confirmed" ? (
+                {o.status === "confirmed" && (o.price == null || o.delivery_address) ? (
                   <Pressable
                     style={[
                       styles.smallBtn,

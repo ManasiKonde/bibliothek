@@ -1,6 +1,6 @@
-import { CheckoutComingSoon } from "@/components/checkout-coming-soon";
+import { RequestForm } from "@/components/request-form";
 import React from "react";
 
 export default function Checkout() {
-  return <CheckoutComingSoon mode="buy" />;
+  return <RequestForm mode="buy" />;
 }

@@ -50,6 +50,8 @@ export type Book = {
   seller: Seller;
   reviews: Review[];
   sold?: boolean;
+  /** Lent to someone at the moment. */
+  rented?: boolean;
 
   /** 'sell' (default) or 'rent' */
   listing_type?: ListingType;
@@ -66,7 +68,15 @@ export type Book = {
   extension_fee?: number;
 };
 
-export type RentalStatus = "active" | "overdue" | "completed" | "blocked";
+export type RentalStatus =
+  | "requested"
+  | "accepted"
+  | "declined"
+  | "cancelled"
+  | "active"
+  | "overdue"
+  | "completed"
+  | "blocked";
 
 export interface Rental {
   id: string;
@@ -86,7 +96,8 @@ export interface Rental {
   late_fee_charged: number;
   damage_fee_charged: number;
   start_date: string | null;
-  due_date: string;
+  /** Null until the renter has the book. */
+  due_date: string | null;
   return_date: string | null;
   extended_due_date: string | null;
   status: RentalStatus;
@@ -112,6 +123,9 @@ export interface RentalViolation {
 }
 
 export type OrderStatus =
+  | "requested"
+  | "declined"
+  | "cancelled"
   | "completed"
   | "confirmed"
   | "shipped"
@@ -128,8 +142,18 @@ export interface DeliveryAddress {
   lng?: number;
 }
 
+/** What a buyer shares with the seller when sending a request. */
+export type DeliveryDetails = {
+  address?: string;
+  city?: string;
+  pincode?: string;
+  phone?: string;
+};
+
 export type Order = {
   id: string;
+  /** Missing on orders made before requests existed. */
+  price?: number;
   buyer_id: string;
   buyer_name: string;
   book_id: string;
