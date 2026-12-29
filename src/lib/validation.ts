@@ -22,3 +22,13 @@ export function isValidEmail(email: string): boolean {
   if (!tld || tld.length < 2) return false;
   return EMAIL_REGEX.test(s);
 }
+
+/** The first password rule that is not met, or null when the password is fine. */
+export function passwordProblem(password: string): string | null {
+  if (!password) return "Password is required.";
+  if (password.length < 8) return "Min 8 characters.";
+  if (!/[A-Z]/.test(password)) return "Add 1 uppercase letter.";
+  if (!/[0-9]/.test(password)) return "Add 1 number.";
+  if (!/[^A-Za-z0-9]/.test(password)) return "Add 1 special character.";
+  return null;
+}

@@ -154,6 +154,7 @@ export interface Message {
   to_user_id: string;
   text: string;
   created_at: string;
+  read_at?: string | null;
 }
 
 export interface Conversation {
@@ -162,4 +163,5 @@ export interface Conversation {
   otherUserId: string;
   lastMessageText: string;
   lastMessageAt: string;
+  unread: number;
 }

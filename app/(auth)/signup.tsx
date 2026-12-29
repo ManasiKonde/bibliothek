@@ -1,10 +1,18 @@
 import { useAuth } from "@/src/context/AuthContext";
-import { isValidEmail } from "@/src/lib/validation";
+import { isValidEmail, passwordProblem } from "@/src/lib/validation";
 import { Ionicons } from "@expo/vector-icons";
 import { Link, useRouter } from "expo-router";
 import { MotiView } from "moti";
 import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 function passwordScore(pw: string) {
   let score = 0;
@@ -35,6 +43,8 @@ export default function Signup() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [registered, setRegistered] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [resendNote, setResendNote] = useState<string | null>(null);
 
@@ -53,36 +63,30 @@ export default function Signup() {
     if (!trimmedEmail) errs.email = "Email is required.";
     else if (!isValidEmail(trimmedEmail)) errs.email = "Enter a valid email.";
 
-    // Password rules (good baseline before backend)
-    if (!password) errs.password = "Password is required.";
-    else if (password.length < 8) errs.password = "Min 8 characters.";
-    else if (!/[A-Z]/.test(password)) errs.password = "Add 1 uppercase letter.";
-    else if (!/[0-9]/.test(password)) errs.password = "Add 1 number.";
-    else if (!/[^A-Za-z0-9]/.test(password))
-      errs.password = "Add 1 special character.";
+    const problem = passwordProblem(password);
+    if (problem) errs.password = problem;
 
     return errs;
   }, [trimmedName, trimmedEmail, password]);
 
-  const canSubmit =
-    !loading &&
-    !fieldErrors.name &&
-    !fieldErrors.email &&
-    !fieldErrors.password;
+  // Errors appear only after the first attempt to submit.
+  const shownErrors = submitted ? fieldErrors : {};
+  const isValid = Object.keys(fieldErrors).length === 0;
 
   const onSubmit = async () => {
     setError(null);
-
-    // final guard (even if button somehow enabled)
-    if (!canSubmit) {
-      setError("Fix the highlighted fields first 🙂");
-      return;
-    }
+    setRegistered(false);
+    setSubmitted(true);
+    if (!isValid || loading) return;
 
     setLoading(true);
     const res = await signup(trimmedName, trimmedEmail, password);
     setLoading(false);
 
+    if (res.alreadyRegistered) {
+      setRegistered(true);
+      return;
+    }
     if (!res.ok) {
       setError(res.error || "Signup failed");
       return;
@@ -116,7 +120,6 @@ export default function Signup() {
           We sent a confirmation link to {sentTo}. Open it, then come back here and log in. If you
           can&apos;t find it, check your spam folder.
         </Text>
-        <Text style={styles.small}>Already have an account with this email? Just log in.</Text>
         {resendNote ? <Text style={styles.small}>{resendNote}</Text> : null}
 
         <Pressable
@@ -142,7 +145,8 @@ export default function Signup() {
   }
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.safe} behavior="padding">
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <MotiView
         from={{ opacity: 0, translateY: 10 }}
         animate={{ opacity: 1, translateY: 0 }}
@@ -162,50 +166,71 @@ export default function Signup() {
           </MotiView>
         ) : null}
 
+        {registered ? (
+          <View style={styles.errorBox}>
+            <Text style={styles.errorText}>
+              This email already has an account, so no confirmation email was sent.
+            </Text>
+            <Link href="/(auth)/login" replace style={styles.link}>
+              Log in
+            </Link>
+            <Link href={{ pathname: "/(auth)/forgot", params: { email: trimmedEmail } }} style={styles.link}>
+              Reset password
+            </Link>
+          </View>
+        ) : null}
+
         {/* Name */}
         <TextInput
           placeholder="Full Name"
+          placeholderTextColor="#6b7280"
           style={[
             styles.input,
-            fieldErrors.name ? styles.inputBad : styles.inputGood,
+            shownErrors.name ? styles.inputBad : styles.inputGood,
           ]}
           value={name}
           onChangeText={setName}
         />
-        {fieldErrors.name ? (
-          <Text style={styles.hintBad}>{fieldErrors.name}</Text>
+        {shownErrors.name ? (
+          <Text style={styles.hintBad}>{shownErrors.name}</Text>
         ) : null}
 
         {/* Email */}
         <TextInput
           placeholder="Email"
+          placeholderTextColor="#6b7280"
           style={[
             styles.input,
-            fieldErrors.email ? styles.inputBad : styles.inputGood,
+            shownErrors.email ? styles.inputBad : styles.inputGood,
           ]}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
           keyboardType="email-address"
+          autoComplete="email"
+          autoCorrect={false}
         />
-        {fieldErrors.email ? (
-          <Text style={styles.hintBad}>{fieldErrors.email}</Text>
+        {shownErrors.email ? (
+          <Text style={styles.hintBad}>{shownErrors.email}</Text>
         ) : null}
 
         {/* Password + Eye */}
         <View
           style={[
             styles.passwordWrapper,
-            fieldErrors.password ? styles.inputBad : styles.inputGood,
+            shownErrors.password ? styles.inputBad : styles.inputGood,
           ]}
         >
           <TextInput
             placeholder="Password"
+          placeholderTextColor="#6b7280"
             style={styles.passwordInput}
             value={password}
             onChangeText={setPassword}
             secureTextEntry={secure}
             autoCapitalize="none"
+            autoComplete="new-password"
+            onSubmitEditing={onSubmit}
           />
 
           <Pressable
@@ -234,8 +259,8 @@ export default function Signup() {
           <Text style={styles.strengthText}>{pwText}</Text>
         </View>
 
-        {fieldErrors.password ? (
-          <Text style={styles.hintBad}>{fieldErrors.password}</Text>
+        {shownErrors.password ? (
+          <Text style={styles.hintBad}>{shownErrors.password}</Text>
         ) : (
           <Text style={styles.hintGood}>
             Use 8+ chars, 1 uppercase, 1 number, 1 special char.
@@ -243,9 +268,9 @@ export default function Signup() {
         )}
 
         <Pressable
-          style={[styles.button, !canSubmit && styles.buttonDisabled]}
+          style={[styles.button, loading && styles.buttonDisabled]}
           onPress={onSubmit}
-          disabled={!canSubmit}
+          disabled={loading}
         >
           <Text style={styles.buttonText}>
             {loading ? "Creating..." : "Sign Up"}
@@ -263,16 +288,18 @@ export default function Signup() {
         </Text>
 
         <Text style={styles.small}>
-          Already have an account? <Link href="/(auth)/login">Login</Link>
+          Already have an account? <Link href="/(auth)/login" replace style={styles.link}>Login</Link>
         </Text>
       </MotiView>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#F5F1E8" },
   container: {
-    flex: 1,
+    flexGrow: 1,
     padding: 20,
     justifyContent: "center",
     backgroundColor: "#F5F1E8",

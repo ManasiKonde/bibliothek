@@ -2,6 +2,9 @@ import Constants, { ExecutionEnvironment } from "expo-constants";
 import { Platform } from "react-native";
 import { supabase } from "../lib/supabaseClient";
 
+// This phone's token while someone is logged in.
+let savedToken: string | null = null;
+
 export async function registerForPushNotificationsAsync(
   userId: string
 ): Promise<void> {
@@ -49,4 +52,13 @@ export async function registerForPushNotificationsAsync(
     { onConflict: "token" }
   );
   if (error) console.warn("Push token save failed:", error.message);
+  else savedToken = token;
+}
+
+/** Call before logging out, so this phone stops getting that account's notifications. */
+export async function unregisterPushNotificationsAsync(): Promise<void> {
+  if (!savedToken) return;
+  const { error } = await supabase.from("push_tokens").delete().eq("token", savedToken);
+  if (error) console.warn("Push token removal failed:", error.message);
+  savedToken = null;
 }

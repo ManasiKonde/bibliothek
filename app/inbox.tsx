@@ -1,11 +1,12 @@
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Conversation } from "@/src/types/models";
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import { ScreenHeader } from "@/components/screen-header";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  FlatList,
   Pressable,
   StyleSheet,
   Text,
@@ -28,7 +29,7 @@ function formatTime(iso: string): string {
 
 export default function InboxScreen() {
   const { user } = useAuth();
-  const { getConversations } = useBooks();
+  const { books, getConversations } = useBooks();
   const router = useRouter();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,15 +40,17 @@ export default function InboxScreen() {
       setLoading(false);
       return;
     }
-    setLoading(true);
     const list = await getConversations();
     setConversations(list);
     setLoading(false);
   }, [user?.id, getConversations]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Reload on return from a chat, so previews and unread marks are current.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   if (!user) {
     return (
@@ -62,17 +65,7 @@ export default function InboxScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <View style={styles.header}>
-        <Pressable
-          onPress={() => router.back()}
-          style={styles.backBtn}
-          accessibilityLabel="Go back"
-        >
-          <Ionicons name="arrow-back" size={24} color="#0F3D3E" />
-        </Pressable>
-        <Text style={styles.headerTitle}>Inbox</Text>
-        <View style={styles.backBtn} />
-      </View>
+      <ScreenHeader title="Inbox" />
 
       {loading ? (
         <View style={styles.center}>
@@ -86,10 +79,14 @@ export default function InboxScreen() {
           </Text>
         </View>
       ) : (
-        <View style={styles.list}>
-          {conversations.map((c) => (
+        <FlatList
+          data={conversations}
+          keyExtractor={(c) => `${c.bookId}-${c.otherUserId}`}
+          renderItem={({ item: c }) => {
+            // Older messages were saved without the book's title.
+            const title = books.find((b) => b.id === c.bookId)?.title ?? c.bookTitle;
+            return (
             <Pressable
-              key={`${c.bookId}-${c.otherUserId}`}
               style={styles.row}
               onPress={() =>
                 router.push({
@@ -97,23 +94,31 @@ export default function InboxScreen() {
                   params: {
                     bookId: c.bookId,
                     otherUserId: c.otherUserId,
-                    bookTitle: c.bookTitle,
+                    bookTitle: title,
                   },
                 })
               }
             >
               <View style={styles.rowContent}>
                 <Text style={styles.rowTitle} numberOfLines={1}>
-                  {c.bookTitle}
+                  {title}
                 </Text>
                 <Text style={styles.rowPreview} numberOfLines={1}>
                   {c.lastMessageText || "No messages yet"}
                 </Text>
               </View>
-              <Text style={styles.rowTime}>{formatTime(c.lastMessageAt)}</Text>
+              <View style={styles.rowEnd}>
+                <Text style={styles.rowTime}>{formatTime(c.lastMessageAt)}</Text>
+                {c.unread > 0 ? (
+                  <View style={styles.unread}>
+                    <Text style={styles.unreadText}>{c.unread > 99 ? "99+" : c.unread}</Text>
+                  </View>
+                ) : null}
+              </View>
             </Pressable>
-          ))}
-        </View>
+            );
+          }}
+        />
       )}
     </SafeAreaView>
   );
@@ -131,24 +136,6 @@ const styles = StyleSheet.create({
   muted: { color: "#666", textAlign: "center" },
   mutedSmall: { color: "#888", fontSize: 12, marginTop: 4, textAlign: "center" },
 
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "#e5e0d8",
-  },
-  backBtn: { padding: 8, minWidth: 40 },
-  headerTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontWeight: "800",
-    color: "#0F3D3E",
-    textAlign: "center",
-  },
-
-  list: { flex: 1 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -161,5 +148,15 @@ const styles = StyleSheet.create({
   rowContent: { flex: 1, minWidth: 0 },
   rowTitle: { fontSize: 16, fontWeight: "700", color: "#0F3D3E" },
   rowPreview: { fontSize: 14, color: "#6b7280", marginTop: 2 },
-  rowTime: { fontSize: 12, color: "#9ca3af", marginLeft: 8 },
+  rowEnd: { alignItems: "flex-end", gap: 4, marginLeft: 8 },
+  rowTime: { fontSize: 12, color: "#6b7280" },
+  unread: {
+    minWidth: 20,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 10,
+    backgroundColor: "#dc2626",
+    alignItems: "center",
+  },
+  unreadText: { color: "white", fontSize: 11, fontWeight: "800" },
 });

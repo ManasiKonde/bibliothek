@@ -1,12 +1,13 @@
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Message } from "@/src/types/models";
+import { ScreenHeader } from "@/components/screen-header";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import React, { useCallback, useRef, useState } from "react";
 import {
+  Alert,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,13 +17,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-function getOtherUserId(messages: Message[], currentUserId: string): string {
-  for (const m of messages) {
-    const other = m.from_user_id === currentUserId ? m.to_user_id : m.from_user_id;
-    if (other && other !== currentUserId) return other;
-  }
-  return "";
-}
+const REFRESH_MS = 5000;
 
 function getBookTitleFromMessages(messages: Message[]): string {
   const first = messages.find((m) => m.book_title);
@@ -49,13 +44,13 @@ export default function MessagesScreen() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [text, setText] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
 
   const book = books.find((b) => b.id === bookId);
-  const otherUserId =
-    paramOtherUserId ??
-    book?.seller?.id ??
-    (user?.id ? getOtherUserId(messages, user.id) : "");
-  const otherUserName = book?.seller?.name ?? "User";
+  const sellerId = book?.seller.id;
+  const otherUserId = paramOtherUserId ?? (sellerId !== user?.id ? sellerId : undefined) ?? "";
+  const otherUserName = sellerId && sellerId === otherUserId ? book.seller.name : sellerId ? "buyer" : "reader";
   const displayTitle =
     paramBookTitle ?? book?.title ?? getBookTitleFromMessages(messages);
   const bookTitleForSend = paramBookTitle ?? book?.title ?? getBookTitleFromMessages(messages);
@@ -66,21 +61,43 @@ export default function MessagesScreen() {
   );
 
   const load = useCallback(async () => {
-    if (!bookId || !user?.id) {
-      setMessages([]);
+    if (!bookId || !otherUserId || !user?.id) {
       setLoading(false);
       return;
     }
-    setLoading(true);
-    const list = await getMessages(bookId);
-    setMessages(list);
+    const list = await getMessages(bookId, otherUserId);
     setLoading(false);
-    if (bookId && user?.id) markMessagesAsRead(bookId);
-  }, [bookId, user?.id, getMessages, markMessagesAsRead]);
+    setLoadFailed(list === null);
+    if (!list) return;
+    // Keep the old list when nothing changed, so the screen does not redraw every few seconds.
+    setMessages((prev) => (prev.length === list.length ? prev : list));
+    if (list.some((m) => m.to_user_id === user.id && !m.read_at)) {
+      await markMessagesAsRead(bookId, otherUserId);
+    }
+  }, [bookId, otherUserId, user?.id, getMessages, markMessagesAsRead]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Check for new messages while this chat is open.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+      const timer = setInterval(load, REFRESH_MS);
+      return () => clearInterval(timer);
+    }, [load])
+  );
+
+  const send = async () => {
+    const msg = text.trim();
+    if (!msg || !bookId || !otherUserId || sending) return;
+    setSending(true);
+    const ok = await sendMessage(bookId, otherUserId, msg, bookTitleForSend);
+    setSending(false);
+    if (ok) {
+      setText("");
+      load();
+    } else {
+      Alert.alert("Message not sent", "Check your connection and try again.");
+    }
+  };
 
   if (!user) {
     return (
@@ -93,28 +110,12 @@ export default function MessagesScreen() {
     );
   }
 
-  if (!bookId) {
+  if (!bookId || !otherUserId) {
     return (
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.center}>
           <Text style={styles.title}>Messages</Text>
-          <Text style={styles.muted}>Missing conversation.</Text>
-          <Pressable style={styles.backBtn} onPress={() => router.back()}>
-            <Text style={styles.backBtnText}>Go back</Text>
-          </Pressable>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (messages.length === 0 && !loading && !paramOtherUserId && !book) {
-    return (
-      <SafeAreaView style={styles.safe} edges={["top"]}>
-        <View style={styles.center}>
-          <Text style={styles.title}>Messages</Text>
-          <Text style={styles.muted}>
-            No messages yet. Open this chat from a book or your inbox.
-          </Text>
+          <Text style={styles.muted}>Open this chat from a book or your inbox.</Text>
           <Pressable style={styles.backBtn} onPress={() => router.back()}>
             <Text style={styles.backBtnText}>Go back</Text>
           </Pressable>
@@ -124,32 +125,16 @@ export default function MessagesScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
+    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
       <KeyboardAvoidingView
         style={styles.safe}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        behavior="padding"
       >
-        <View style={styles.header}>
-          <Pressable
-            onPress={() => router.back()}
-            style={styles.iconBtn}
-            accessibilityLabel="Go back"
-          >
-            <Ionicons name="arrow-back" size={24} color="#0F3D3E" />
-          </Pressable>
-          <View style={styles.headerTextWrap}>
-            <Text style={styles.headerTitle} numberOfLines={1}>
-              {displayTitle}
-            </Text>
-            <Text style={styles.headerSubtitle} numberOfLines={1}>
-              Chat with {otherUserName}
-            </Text>
-          </View>
-          <View style={styles.iconBtn} />
-        </View>
+        <ScreenHeader title={displayTitle} subtitle={`Chat with ${otherUserName}`} />
 
         <ScrollView
+          ref={scrollRef}
+          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
           style={styles.scroll}
           contentContainerStyle={styles.messagesContainer}
           keyboardShouldPersistTaps="handled"
@@ -158,7 +143,7 @@ export default function MessagesScreen() {
             <Text style={styles.muted}>Loading messages…</Text>
           ) : messages.length === 0 ? (
             <Text style={styles.muted}>
-              No messages yet. Say hi to the seller.
+              {loadFailed ? "Messages could not be loaded. Trying again…" : "No messages yet. Say hi!"}
             </Text>
           ) : (
             messages.map((m) => {
@@ -193,6 +178,7 @@ export default function MessagesScreen() {
             value={text}
             onChangeText={setText}
             multiline
+            maxLength={2000}
           />
           <Pressable
             style={[
@@ -200,22 +186,9 @@ export default function MessagesScreen() {
               (sending || !text.trim()) && styles.sendBtnDisabled,
             ]}
             disabled={sending || !text.trim()}
-            onPress={async () => {
-              const msg = text.trim();
-              if (!msg || !otherUserId) return;
-              setSending(true);
-              const ok = await sendMessage(
-                bookId,
-                otherUserId,
-                msg,
-                bookTitleForSend
-              );
-              setSending(false);
-              if (ok) {
-                setText("");
-                load();
-              }
-            }}
+            onPress={send}
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
           >
             <Ionicons name="send" size={20} color="white" />
           </Pressable>
@@ -244,19 +217,6 @@ const styles = StyleSheet.create({
   },
   backBtnText: { color: "white", fontWeight: "800" },
 
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: "#e5e0d8",
-  },
-  iconBtn: { padding: 8, minWidth: 40 },
-  headerTextWrap: { flex: 1 },
-  headerTitle: { fontSize: 16, fontWeight: "800", color: "#0F3D3E" },
-  headerSubtitle: { fontSize: 12, color: "#6b7280", marginTop: 2 },
-
   scroll: { flex: 1 },
   messagesContainer: {
     paddingHorizontal: 16,
@@ -282,7 +242,7 @@ const styles = StyleSheet.create({
     backgroundColor: "white",
     borderBottomLeftRadius: 4,
   },
-  bubbleText: { color: "#111827" },
+  bubbleText: { color: "#111827", fontSize: 15, lineHeight: 21 },
   bubbleTextMe: { color: "#fff" },
 
   inputRow: {
@@ -303,7 +263,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    fontSize: 14,
+    fontSize: 15,
+    color: "#111",
   },
   sendBtn: {
     width: 40,

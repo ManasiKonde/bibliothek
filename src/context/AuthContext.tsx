@@ -1,6 +1,10 @@
 import type { User as SupaUser } from "@supabase/supabase-js";
 import * as react from "react";
-import { registerForPushNotificationsAsync } from "../services/notificationService";
+import { AppState } from "react-native";
+import {
+  registerForPushNotificationsAsync,
+  unregisterPushNotificationsAsync,
+} from "../services/notificationService";
 import { supabase } from "../lib/supabaseClient";
 
 export type User = {
@@ -24,12 +28,22 @@ type AuthContextType = {
     name: string,
     email: string,
     password: string
-  ) => Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean }>;
+  ) => Promise<{ ok: boolean; error?: string; needsConfirmation?: boolean; alreadyRegistered?: boolean }>;
   resendConfirmation: (email: string) => Promise<{ ok: boolean; error?: string }>;
-  logout: () => Promise<void>;
-  updateName: (name: string) => Promise<void>;
-  updateLocation: (location: string) => Promise<void>;
-  updateAddress: (addressLine: string, city: string, pincode: string) => Promise<void>;
+  sendPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  resetPassword: (
+    email: string,
+    code: string,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<{ ok: boolean; error?: string }>;
+  updateProfile: (profile: {
+    name: string;
+    location: string;
+    address_line: string;
+    address_city: string;
+    address_pincode: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
 };
 
 const AuthContext = react.createContext<AuthContextType | undefined>(undefined);
@@ -55,13 +69,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
 
     const init = async () => {
-      const { data } = await supabase.auth.getSession();
-
-      if (!mounted) return;
-
-      const u = data.session?.user;
-      setUser(u ? mapUser(u) : null);
-      setInitializing(false);
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!mounted) return;
+        const u = data.session?.user;
+        setUser(u ? mapUser(u) : null);
+      } catch (e) {
+        console.warn("Session load failed:", e);
+      } finally {
+        if (mounted) setInitializing(false);
+      }
     };
 
     init();
@@ -78,6 +95,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       mounted = false;
       listener.subscription.unsubscribe();
     };
+  }, []);
+
+  // Refresh the login only while the app is open, as Supabase recommends for mobile.
+  react.useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") supabase.auth.startAutoRefresh();
+      else supabase.auth.stopAutoRefresh();
+    });
+    return () => sub.remove();
   }, []);
 
   react.useEffect(() => {
@@ -99,6 +125,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (error) return { ok: false, error: error.message };
+    // For an email that already has a confirmed account, Supabase reports success with no
+    // identities and sends nothing, so do not tell the user to wait for an email.
+    if (!data.session && data.user?.identities?.length === 0) {
+      return { ok: false, alreadyRegistered: true };
+    }
     // Without a session the email is still unconfirmed, so the user is not logged in yet.
     if (!data.session) return { ok: true, needsConfirmation: true };
     setUser(mapUser(data.session.user));
@@ -108,6 +139,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const resendConfirmation = async (email: string) => {
     const { error } = await supabase.auth.resend({ type: "signup", email });
     return error ? { ok: false, error: error.message } : { ok: true };
+  };
+
+  const sendPasswordReset = async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+    return error ? { ok: false, error: error.message } : { ok: true };
+  };
+
+  const resetPassword = async (email: string, code: string, password: string) => {
+    const { error } = await supabase.auth.verifyOtp({ email, token: code, type: "recovery" });
+    if (error) return { ok: false, error: "That code is wrong or has expired." };
+    const { error: updateError } = await supabase.auth.updateUser({ password });
+    return updateError ? { ok: false, error: updateError.message } : { ok: true };
   };
 
   const login = async (email: string, password: string) => {
@@ -128,31 +171,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    await supabase.auth.signOut();
+    await unregisterPushNotificationsAsync().catch(() => {});
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) return { ok: false, error: error.message };
+    setUser(null);
+    return { ok: true };
   };
 
-  const updateName = async (name: string) => {
-    await supabase.auth.updateUser({
-      data: { name },
-    });
-  };
-
-  const updateLocation = async (location: string) => {
-    await supabase.auth.updateUser({
-      data: { location },
-    });
-  };
-
-  const updateAddress = async (addressLine: string, city: string, pincode: string) => {
-    await supabase.auth.updateUser({
-      data: {
-        address_line: addressLine.trim(),
-        address_city: city.trim(),
-        address_pincode: pincode.trim(),
-      },
-    });
-    const { data } = await supabase.auth.getSession();
-    if (data.session?.user) setUser(mapUser(data.session.user));
+  const updateProfile: AuthContextType["updateProfile"] = async (profile) => {
+    const { data, error } = await supabase.auth.updateUser({ data: profile });
+    if (error) return { ok: false, error: error.message };
+    setUser(mapUser(data.user));
+    return { ok: true };
   };
 
   return (
@@ -163,10 +193,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         signup,
         resendConfirmation,
+        sendPasswordReset,
+        resetPassword,
         logout,
-        updateName,
-        updateLocation,
-        updateAddress,
+        updateProfile,
       }}
     >
       {children}

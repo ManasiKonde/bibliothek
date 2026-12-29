@@ -22,7 +22,7 @@ const SLIDES = [
     image: require("@/assets/images/onboarding1.png"),
     title: "Discover Your Next\nFavourite Book",
     subtitle:
-      "Browse thousands of books listed by readers near you. Find hidden gems at great prices.",
+      "Browse books listed by other readers, with real photos and honest condition notes.",
     accent: "#0F3D3E",
   },
   {
@@ -30,7 +30,7 @@ const SLIDES = [
     image: require("@/assets/images/onboarding2.png"),
     title: "Buy, Sell &\nRent with Ease",
     subtitle:
-      "List your books in minutes, buy securely, or rent to keep your shelf fresh without breaking the bank.",
+      "List your books in minutes, for sale or for rent. Message the seller to arrange the rest.",
     accent: "#2E5E4E",
   },
   {
@@ -38,7 +38,7 @@ const SLIDES = [
     image: require("@/assets/images/onboarding3.png"),
     title: "Join a Community\nof Book Lovers",
     subtitle:
-      "Connect with fellow readers, chat with sellers, and be part of a growing literary community.",
+      "Chat with sellers, share reviews, and give good books a second life.",
     accent: "#0F3D3E",
   },
 ];
@@ -51,8 +51,8 @@ export default function OnboardingScreen() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const flatListRef = useRef<FlatList>(null);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(30)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(30));
 
   // Animate in on mount
   useEffect(() => {
@@ -68,7 +68,7 @@ export default function OnboardingScreen() {
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [fadeAnim, slideAnim]);
 
   // If onboarding already done, redirect immediately
   useEffect(() => {

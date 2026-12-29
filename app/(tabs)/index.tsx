@@ -3,9 +3,12 @@ import { useBooks } from "@/src/context/BookContext";
 import { Link, useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   Pressable,
+  RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,6 +17,8 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const FILTERS = ["All", "Like New", "Very Good", "Good", "Used", "Acceptable", "Annotated", "Dog-eared"];
 
 function getConditionStyle(condition?: string) {
   const c = (condition || "").toLowerCase();
@@ -27,12 +32,19 @@ function getConditionStyle(condition?: string) {
 
 export default function HomeScreen() {
   const { user } = useAuth();
-  const { books, getUnreadCount } = useBooks();
+  const { books, loading, booksError, fetchBooks, getUnreadCount } = useBooks();
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [selectedCondition, setSelectedCondition] = useState<string>("All");
   const [sortOrder, setSortOrder] = useState<"none" | "asc" | "desc">("none");
   const [unreadCount, setUnreadCount] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchBooks();
+    setRefreshing(false);
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -69,19 +81,36 @@ export default function HomeScreen() {
 
     return result;
   }, [books, user?.id, query, selectedCondition, sortOrder]);
-  const Empty = () => (
+  const hasFilters = query.trim() !== "" || selectedCondition !== "All";
+  const empty = loading ? (
+    <ActivityIndicator size="large" color="#0F3D3E" style={styles.loader} />
+  ) : (
     <View style={styles.emptyWrap}>
-      <Text style={styles.emptyTitle}>No books found 📚</Text>
-      <Text style={styles.emptyText}>
-        Try changing filters or list your first book.
+      <Text style={styles.emptyTitle}>
+        {booksError ? "Books could not be loaded" : hasFilters ? "No matching books" : "No books yet"}
       </Text>
-
+      <Text style={styles.emptyText}>
+        {booksError
+          ? "Check your connection and try again."
+          : hasFilters
+            ? "Try another title or condition."
+            : "Books from other sellers will appear here."}
+      </Text>
       <TouchableOpacity
         style={styles.emptyBtn}
         activeOpacity={0.9}
-        onPress={() => router.push("/sell")}
+        accessibilityRole="button"
+        onPress={() => {
+          if (booksError) onRefresh();
+          else if (hasFilters) {
+            setQuery("");
+            setSelectedCondition("All");
+          } else router.push("/sell");
+        }}
       >
-        <Text style={styles.emptyBtnText}>Sell your first book</Text>
+        <Text style={styles.emptyBtnText}>
+          {booksError ? "Try again" : hasFilters ? "Clear filters" : "Sell a book"}
+        </Text>
       </TouchableOpacity>
     </View>
   );
@@ -120,61 +149,50 @@ export default function HomeScreen() {
           style={styles.searchInput}
         />
       </View>
-      <View style={styles.filterRow}>
-        <TouchableOpacity
-          style={[
-            styles.filterBtn,
-            selectedCondition === "All" && styles.filterActive,
-          ]}
-          onPress={() => setSelectedCondition("All")}
-        >
-          <Text style={styles.filterText}>All</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.filterBtn,
-            selectedCondition === "Good" && styles.filterActive,
-          ]}
-          onPress={() => setSelectedCondition("Good")}
-        >
-          <Text style={styles.filterText}>Good</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.filterBtn,
-            selectedCondition === "Like New" && styles.filterActive,
-          ]}
-          onPress={() => setSelectedCondition("Like New")}
-        >
-          <Text style={styles.filterText}>Like New</Text>
-        </TouchableOpacity>
-
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.filterScroll}
+        contentContainerStyle={styles.filterRow}
+        keyboardShouldPersistTaps="handled"
+      >
         <TouchableOpacity
           style={styles.sortBtn}
+          accessibilityRole="button"
           onPress={() =>
-            setSortOrder((prev) =>
-              prev === "none" ? "asc" : prev === "asc" ? "desc" : "none",
-            )
+            setSortOrder((prev) => (prev === "none" ? "asc" : prev === "asc" ? "desc" : "none"))
           }
         >
           <Text style={styles.filterText}>
-            {sortOrder === "none"
-              ? "Sort"
-              : sortOrder === "asc"
-                ? "₹ Low → High"
-                : "₹ High → Low"}
+            {sortOrder === "none" ? "Sort: Newest" : sortOrder === "asc" ? "₹ Low → High" : "₹ High → Low"}
           </Text>
         </TouchableOpacity>
-      </View>
+        {FILTERS.map((filter) => {
+          const active = selectedCondition === filter;
+          return (
+            <TouchableOpacity
+              key={filter}
+              style={[styles.filterBtn, active && styles.filterActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => setSelectedCondition(filter)}
+            >
+              <Text style={[styles.filterText, active && styles.filterTextActive]}>{filter}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
 
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 24 }}
-        ListEmptyComponent={Empty}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#0F3D3E"]} />
+        }
+        ListEmptyComponent={empty}
         renderItem={({ item }) => {
           const firstImage = item.images?.[0];
           const coverUri = typeof firstImage === "string" && firstImage.startsWith("http") ? firstImage : null;
@@ -208,27 +226,30 @@ export default function HomeScreen() {
                 </Text>
 
                 <View style={styles.metaRow}>
-                  <View
-                    style={[styles.chipBase, getConditionStyle(item.condition)]}
-                  >
-                    <Text style={styles.chipText}>
-                      {item.condition || "Condition"}
-                    </Text>
-                  </View>
-                  {item.sold ? (
-                    <View style={styles.soldChip}>
-                      <Text style={styles.soldChipText}>Sold</Text>
+                  <View style={styles.chips}>
+                    <View style={[styles.chipBase, getConditionStyle(item.condition)]}>
+                      <Text style={styles.chipText}>{item.condition || "Condition"}</Text>
                     </View>
-                  ) : null}
-                  <Text style={styles.price}>₹ {item.price}</Text>
-                  <View style={styles.trustRow}>
-                    <Text style={styles.trustBadge}>Verified Seller</Text>
+                    {item.listing_type === "rent" ? (
+                      <View style={[styles.chipBase, styles.chipRent]}>
+                        <Text style={styles.chipText}>For rent</Text>
+                      </View>
+                    ) : null}
+                    {item.sold ? (
+                      <View style={styles.soldChip}>
+                        <Text style={styles.soldChipText}>Sold</Text>
+                      </View>
+                    ) : null}
                     {item.flags?.length === 0 ? (
-                      <Text style={styles.trustBadgeGreen}>
-                        No Damage Reported
-                      </Text>
+                      <Text style={styles.trustBadgeGreen}>No damage reported</Text>
                     ) : null}
                   </View>
+                  <Text style={styles.price}>
+                    ₹ {item.price}
+                    {item.listing_type === "rent" && item.rental_days
+                      ? ` / ${item.rental_days} days`
+                      : ""}
+                  </Text>
                 </View>
               </View>
             </TouchableOpacity>
@@ -324,7 +345,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
   },
+  chips: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
   price: { fontSize: 16, fontWeight: "900", color: "#0F3D3E" },
 
   chipBase: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
@@ -342,6 +365,8 @@ const styles = StyleSheet.create({
   chipUsed: { backgroundColor: "#FEF3C7" },
   chipAnnotated: { backgroundColor: "#FCE7F3" },
   chipDogEared: { backgroundColor: "#E9D5FF" },
+  chipRent: { backgroundColor: "#CFFAFE" },
+  loader: { marginTop: 60 },
 
   emptyWrap: { marginTop: 50, alignItems: "center", padding: 20 },
   emptyTitle: {
@@ -360,10 +385,11 @@ const styles = StyleSheet.create({
   emptyBtnText: { color: "white", fontWeight: "900" },
   filterRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
     gap: 8,
-    marginBottom: 14,
+    paddingBottom: 14,
   },
+  filterScroll: { flexGrow: 0, flexShrink: 0 },
+  filterTextActive: { color: "white" },
 
   filterBtn: {
     paddingHorizontal: 12,
@@ -388,22 +414,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: "#DBEAFE",
   },
-  trustRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginTop: 8,
-  },
-
-  trustBadge: {
-    backgroundColor: "#E0F2FE",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#0369A1",
-  },
-
   trustBadgeGreen: {
     backgroundColor: "#DCFCE7",
     paddingHorizontal: 8,

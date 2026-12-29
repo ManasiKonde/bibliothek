@@ -3,6 +3,7 @@
     "name": "Bibliothek",
     "slug": "bibliothek",
     "scheme": "bibliothek",
+    "userInterfaceStyle": "light",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
@@ -29,7 +30,7 @@
           "resizeMode": "contain",
           "backgroundColor": "#F5F1E8",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#F5F1E8"
           }
         }
       ]

@@ -42,16 +42,20 @@ function statusLabel(status: OrderStatus): string {
 }
 
 function getTimelineSteps(status: OrderStatus): OrderStatus[] {
-  const steps: OrderStatus[] = ["confirmed"];
-  if (["shipped", "delivered", "return_requested", "return_approved", "return_rejected"].includes(status))
-    steps.push("shipped");
-  if (["delivered", "return_requested", "return_approved", "return_rejected"].includes(status))
-    steps.push("delivered");
-  if (["return_requested", "return_approved", "return_rejected"].includes(status))
-    steps.push("return_requested");
-  if (status === "return_approved" || status === "return_rejected") steps.push(status);
-  if (status === "completed") return ["completed"];
-  return steps;
+  switch (status) {
+    case "shipped":
+      return ["confirmed", "shipped"];
+    case "delivered":
+      return ["confirmed", "shipped", "delivered"];
+    // A return can start at any point, so do not claim the book was shipped or delivered.
+    case "return_requested":
+      return ["confirmed", "return_requested"];
+    case "return_approved":
+    case "return_rejected":
+      return ["confirmed", "return_requested", status];
+    default:
+      return ["confirmed"];
+  }
 }
 
 export default function OrderDetailScreen() {
@@ -146,11 +150,15 @@ export default function OrderDetailScreen() {
             <View style={styles.bookInfo}>
               <Text style={styles.bookTitle}>{order.book_title}</Text>
               <Text style={styles.muted}>Placed {formatDate(order.created_at)}</Text>
-              <Link href={`/book/${order.book_id}`} asChild>
-                <Pressable hitSlop={8}>
-                  <Text style={styles.linkText}>View listing</Text>
-                </Pressable>
-              </Link>
+              {book ? (
+                <Link href={`/book/${order.book_id}`} asChild>
+                  <Pressable hitSlop={8}>
+                    <Text style={styles.linkText}>View listing</Text>
+                  </Pressable>
+                </Link>
+              ) : (
+                <Text style={styles.muted}>No longer listed</Text>
+              )}
             </View>
           </View>
         </View>
@@ -183,7 +191,7 @@ export default function OrderDetailScreen() {
                 <Text style={styles.muted}>Contact: {order.delivery_phone}</Text>
               ) : null}
               <Text style={styles.deliveryMessage}>
-                We will deliver to this address. Our delivery partner will contact you if needed.
+                The buyer and seller arrange delivery directly.
               </Text>
             </View>
           </>

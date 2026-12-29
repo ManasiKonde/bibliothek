@@ -1,3 +1,4 @@
+import { ScreenHeader } from "@/components/screen-header";
 import React, { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,19 +10,19 @@ const FAQS = [
   },
   {
     q: "How many images can I upload?",
-    a: "Up to 5 images per listing right now (we’ll increase later when we move to cloud storage).",
+    a: "Up to 5 photos per listing.",
   },
   {
     q: "How does condition work?",
-    a: "You choose the condition label (Like New / Good / Used / Annotated etc.) and buyers can verify via images + reviews.",
+    a: "You choose the condition label (Like New, Good, Used and so on) and mark any damage. Buyers can check the photos and message you.",
   },
   {
-    q: "Can buyers return books?",
-    a: "Yes. Request a return within 7 days (My Orders, then Request return). The seller can approve or reject. Refunds and return shipping are between you and the seller.",
+    q: "How do I buy or rent a book?",
+    a: "Buying and renting in the app are coming soon. For now, tap Message seller on a book page and arrange it directly.",
   },
   {
-    q: "Will renting be added?",
-    a: "Yes — Rent is planned as a future feature with duration, rules, and return tracking.",
+    q: "Can I return a book?",
+    a: "For orders placed in the app, open Profile, then My Orders, and tap Request return within 7 days of the order. The seller can approve or reject it. Refunds and return shipping are between you and the seller.",
   },
 ];
 
@@ -30,13 +31,13 @@ export default function FAQ() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
+      <ScreenHeader title="FAQs" />
       <ScrollView
         style={styles.safe}
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>FAQs ❓</Text>
-        <Text style={styles.subtitle}>Quick answers, no drama.</Text>
+        <Text style={styles.subtitle}>Quick answers</Text>
 
         {FAQS.map((item, idx) => {
           const open = openIndex === idx;
@@ -64,7 +65,6 @@ export default function FAQ() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#F5F1E8" },
   container: { padding: 20 },
-  title: { fontSize: 26, fontWeight: "900", color: "#0F3D3E" },
   subtitle: { marginTop: 6, marginBottom: 14, color: "#2E5E4E" },
 
   card: {

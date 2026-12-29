@@ -1,7 +1,6 @@
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Book, BookCondition, BookFlag, ListingType } from "@/src/types/models";
-import { readAsStringAsync } from "expo-file-system/legacy";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
@@ -19,7 +18,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Picker } from "@react-native-picker/picker";
-import { supabase } from "@/src/lib/supabaseClient";
+import { deletePhotos, MAX_PHOTOS as MAX_IMAGES, uploadPhotos } from "@/src/lib/photos";
 
 const BOOK_CONDITIONS: BookCondition[] = [
   "Like New",
@@ -42,27 +41,8 @@ const BOOK_FLAGS: BookFlag[] = [
   "Cover Damage",
 ];
 
-function uniqueId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
-}
-
-function base64ToUint8Array(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-function getContentType(ext: string | undefined): string {
-  const e = (ext ?? "").toLowerCase();
-  if (e === "png") return "image/png";
-  if (e === "gif") return "image/gif";
-  if (e === "webp") return "image/webp";
-  return "image/jpeg";
-}
-
 const MIN_IMAGES = 1;
-const MAX_IMAGES = 5;
+const MAX_PRICE = 1000000;
 
 export default function AddBookScreen() {
   const { addBook } = useBooks();
@@ -83,15 +63,29 @@ export default function AddBookScreen() {
   const [majorDamagePenalty, setMajorDamagePenalty] = useState("");
   const [latePenaltyPerDay, setLatePenaltyPerDay] = useState("");
   const [securityDeposit, setSecurityDeposit] = useState("");
-  const [extensionDays, setExtensionDays] = useState("");
-  const [extensionFee, setExtensionFee] = useState("");
 
   const imageCountText = useMemo(
     () => `${images.length}/${MAX_IMAGES}`,
     [images.length],
   );
 
+  // This tab stays open in the background, so clear it after a listing is published.
+  const resetForm = () => {
+    setListingType("sell");
+    setCondition("Good");
+    setFlags([]);
+    setImages([]);
+    for (const clear of [
+      setTitle, setPrice, setNotes, setRentalDays, setUsageRules, setDamagePenalty,
+      setMajorDamagePenalty, setLatePenaltyPerDay, setSecurityDeposit,
+    ]) clear("");
+  };
+
   const pickImages = async () => {
+    if (images.length >= MAX_IMAGES) {
+      Alert.alert("Photo limit reached", `You can add up to ${MAX_IMAGES} photos. Remove one first.`);
+      return;
+    }
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       Alert.alert(
@@ -102,9 +96,9 @@ export default function AddBookScreen() {
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsMultipleSelection: true,
-      selectionLimit: MAX_IMAGES,
+      selectionLimit: MAX_IMAGES - images.length,
       quality: 0.8,
     });
 
@@ -118,46 +112,6 @@ export default function AddBookScreen() {
 
   const removeImage = (uri: string) => {
     setImages((prev) => prev.filter((x) => x !== uri));
-  };
-
-  const uploadImages = async (): Promise<string[]> => {
-    if (!user) return [];
-
-    const uploadedUrls: string[] = [];
-
-    for (const uri of images) {
-      try {
-        const base64 = await readAsStringAsync(uri, {
-          encoding: "base64",
-        });
-
-        const fileExt = uri.split(".").pop()?.split("?")[0];
-        const ext = fileExt ?? "jpg";
-        const fileName = `${user.id}/${uniqueId()}.${ext}`;
-        const contentType = getContentType(ext);
-        const bytes = base64ToUint8Array(base64);
-
-        const { error } = await supabase.storage
-          .from("book-images")
-          .upload(fileName, bytes, { contentType });
-
-        if (error) {
-          console.error("Upload error:", error.message);
-          continue;
-        }
-
-        const { data } = supabase.storage
-          .from("book-images")
-          .getPublicUrl(fileName);
-
-        uploadedUrls.push(data.publicUrl);
-      } catch (e) {
-        console.error("Upload read error:", e);
-        throw e;
-      }
-    }
-
-    return uploadedUrls;
   };
 
   const handleSubmit = async () => {
@@ -185,6 +139,11 @@ export default function AddBookScreen() {
       return;
     }
 
+    if (Number(cleanPrice) > MAX_PRICE) {
+      Alert.alert("Invalid price", "The highest allowed price is ₹ 10,00,000.");
+      return;
+    }
+
     if (images.length < MIN_IMAGES) {
       Alert.alert("Add photos", `Please upload at least ${MIN_IMAGES} photo.`);
       return;
@@ -192,8 +151,8 @@ export default function AddBookScreen() {
 
     if (listingType === "rent") {
       const days = Number(rentalDays);
-      if (!rentalDays.trim() || !Number.isInteger(days) || days < 1) {
-        Alert.alert("Rental period", "Enter rental period in days (e.g. 10).");
+      if (!rentalDays.trim() || !Number.isInteger(days) || days < 1 || days > 365) {
+        Alert.alert("Rental period", "Enter a rental period from 1 to 365 days.");
         return;
       }
       if (!usageRules.trim()) {
@@ -203,15 +162,15 @@ export default function AddBookScreen() {
       const dmg = Number(damagePenalty);
       const late = Number(latePenaltyPerDay);
       const dep = Number(securityDeposit);
-      if (Number.isNaN(dmg) || dmg < 0) {
+      if (!damagePenalty.trim() || Number.isNaN(dmg) || dmg < 0) {
         Alert.alert("Damage penalty", "Enter a valid amount (0 or more).");
         return;
       }
-      if (Number.isNaN(late) || late < 0) {
+      if (!latePenaltyPerDay.trim() || Number.isNaN(late) || late < 0) {
         Alert.alert("Late return penalty", "Enter per-day fine amount (0 or more).");
         return;
       }
-      if (Number.isNaN(dep) || dep < 0) {
+      if (!securityDeposit.trim() || Number.isNaN(dep) || dep < 0) {
         Alert.alert("Security deposit", "Enter refundable deposit amount.");
         return;
       }
@@ -219,13 +178,7 @@ export default function AddBookScreen() {
 
     setSubmitting(true);
     try {
-      const uploadedUrls = await uploadImages();
-
-      if (uploadedUrls.length === 0) {
-        Alert.alert("Upload failed", "Images could not be uploaded.");
-        setSubmitting(false);
-        return;
-      }
+      const uploadedUrls = await uploadPhotos(user.id, images);
 
       const bookId = `${user.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const newBook: Book = {
@@ -253,8 +206,6 @@ export default function AddBookScreen() {
               major_damage_penalty: majorDamagePenalty.trim() ? Number(majorDamagePenalty) : undefined,
               late_penalty_per_day: Number(latePenaltyPerDay),
               security_deposit: Number(securityDeposit),
-              extension_days: extensionDays.trim() ? Number(extensionDays) : undefined,
-              extension_fee: extensionFee.trim() ? Number(extensionFee) : undefined,
             }
           : {}),
       };
@@ -263,10 +214,13 @@ export default function AddBookScreen() {
       setSubmitting(false);
 
       if (!res.ok) {
+        await deletePhotos(uploadedUrls);
         Alert.alert("Error", res.error ?? "Could not add book.");
         return;
       }
-      router.replace("/(tabs)");
+      resetForm();
+      Alert.alert("Book listed", "You can find it in Profile, under My Listings.");
+      router.navigate("/(tabs)/profile");
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       Alert.alert("Error", message);
@@ -278,8 +232,7 @@ export default function AddBookScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <KeyboardAvoidingView
         style={styles.safe}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        behavior="padding"
       >
         <ScrollView
           contentContainerStyle={[styles.container, styles.containerKeyboard]}
@@ -305,13 +258,16 @@ export default function AddBookScreen() {
         </View>
 
         <TextInput
+          placeholderTextColor="#6b7280"
           placeholder="Book Title *"
           value={title}
+          maxLength={200}
           onChangeText={setTitle}
           style={styles.input}
         />
 
         <TextInput
+          placeholderTextColor="#6b7280"
           placeholder={listingType === "sell" ? "Price (numbers only) *" : "Rental fee (numbers only) *"}
           value={price}
           onChangeText={(txt) => setPrice(txt.replace(/[^0-9]/g, ""))}
@@ -323,6 +279,7 @@ export default function AddBookScreen() {
           <>
             <Text style={styles.label}>Rental period (days) *</Text>
             <TextInput
+              placeholderTextColor="#6b7280"
               placeholder="e.g. 10"
               value={rentalDays}
               onChangeText={(t) => setRentalDays(t.replace(/[^0-9]/g, ""))}
@@ -332,6 +289,7 @@ export default function AddBookScreen() {
             <Text style={styles.label}>Usage rules *</Text>
             <Text style={styles.hint}>How the book must be handled (no writing, no food, etc.)</Text>
             <TextInput
+              placeholderTextColor="#6b7280"
               placeholder="e.g. No highlighting, return in same condition"
               value={usageRules}
               onChangeText={setUsageRules}
@@ -343,6 +301,7 @@ export default function AddBookScreen() {
             <Text style={styles.label}>Minor damage penalty (₹) *</Text>
             <Text style={styles.hint}>Charged for minor damage (e.g. highlights, wear)</Text>
             <TextInput
+              placeholderTextColor="#6b7280"
               placeholder="e.g. 50"
               value={damagePenalty}
               onChangeText={(t) => setDamagePenalty(t.replace(/[^0-9]/g, ""))}
@@ -352,6 +311,7 @@ export default function AddBookScreen() {
             <Text style={styles.label}>Major damage penalty (₹) optional</Text>
             <Text style={styles.hint}>Significant damage; total loss = full book value (rental price)</Text>
             <TextInput
+              placeholderTextColor="#6b7280"
               placeholder="e.g. 200 or leave blank"
               value={majorDamagePenalty}
               onChangeText={(t) => setMajorDamagePenalty(t.replace(/[^0-9]/g, ""))}
@@ -360,6 +320,7 @@ export default function AddBookScreen() {
             />
             <Text style={styles.label}>Late return penalty (₹ per day) *</Text>
             <TextInput
+              placeholderTextColor="#6b7280"
               placeholder="Per-day fine after due date"
               value={latePenaltyPerDay}
               onChangeText={(t) => setLatePenaltyPerDay(t.replace(/[^0-9]/g, ""))}
@@ -368,41 +329,24 @@ export default function AddBookScreen() {
             />
             <Text style={styles.label}>Security deposit (₹) *</Text>
             <Text style={styles.hint}>
-              Refundable; suggested 20–30% of rental price. Deducted for damage or late fees if applicable.
+              Refundable; suggested 20–30% of rental price. You collect and return it yourself.
             </Text>
             {price.trim() && /^\d+$/.test(price) && (
               <Pressable
                 style={styles.suggestedBtn}
                 onPress={() => setSecurityDeposit(String(Math.round(Number(price) * 0.25)))}
               >
-                <Text style={styles.suggestedBtnText}>Use suggested (25%): Rs {Math.round(Number(price) * 0.25)}</Text>
+                <Text style={styles.suggestedBtnText}>Use suggested (25%): ₹ {Math.round(Number(price) * 0.25)}</Text>
               </Pressable>
             )}
             <TextInput
+              placeholderTextColor="#6b7280"
               placeholder="Refundable deposit amount"
               value={securityDeposit}
               onChangeText={(t) => setSecurityDeposit(t.replace(/[^0-9]/g, ""))}
               keyboardType="numeric"
               style={styles.input}
             />
-            <Text style={styles.label}>Extension (optional)</Text>
-            <Text style={styles.hint}>Buyer can extend once: add days and fee (e.g. +5 days, Rs 30)</Text>
-            <View style={styles.extensionRow}>
-              <TextInput
-                placeholder="+ days"
-                value={extensionDays}
-                onChangeText={(t) => setExtensionDays(t.replace(/[^0-9]/g, ""))}
-                keyboardType="numeric"
-                style={[styles.input, styles.extensionInput]}
-              />
-              <TextInput
-                placeholder="Fee (Rs)"
-                value={extensionFee}
-                onChangeText={(t) => setExtensionFee(t.replace(/[^0-9]/g, ""))}
-                keyboardType="numeric"
-                style={[styles.input, styles.extensionInput]}
-              />
-            </View>
           </>
         )}
 
@@ -458,6 +402,7 @@ export default function AddBookScreen() {
           Condition details, edition info, or anything else buyers should know
         </Text>
         <TextInput
+          placeholderTextColor="#6b7280"
           placeholder="e.g. Slight crease on spine, signed on first page"
           value={notes}
           onChangeText={setNotes}
@@ -479,12 +424,14 @@ export default function AddBookScreen() {
           {images.map((uri) => (
             <Pressable
               key={uri}
-              onLongPress={() => removeImage(uri)}
+              onPress={() => removeImage(uri)}
+              accessibilityRole="button"
+              accessibilityLabel="Remove this photo"
               style={styles.previewWrap}
             >
               <Image source={{ uri }} style={styles.previewImage} />
               <View style={styles.removePill}>
-                <Text style={styles.removeText}>Hold to remove</Text>
+                <Text style={styles.removeText}>Tap to remove</Text>
               </View>
             </Pressable>
           ))}
@@ -496,7 +443,7 @@ export default function AddBookScreen() {
           disabled={submitting}
         >
           <Text style={styles.submitText}>
-            {submitting ? "Submitting..." : "Submit"}
+            {submitting ? "Uploading..." : "List book"}
           </Text>
         </Pressable>
 
@@ -510,7 +457,7 @@ export default function AddBookScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#F5F1E8" },
   container: { padding: 20, backgroundColor: "#F5F1E8" },
-  containerKeyboard: { paddingBottom: 280 },
+  containerKeyboard: { paddingBottom: 24 },
   heading: {
     fontSize: 22,
     fontWeight: "900",
@@ -591,12 +538,6 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#0F3D3E",
   },
-  extensionRow: {
-    flexDirection: "row",
-    gap: 12,
-    marginBottom: 12,
-  },
-  extensionInput: { flex: 1, marginBottom: 0 },
   notesInput: {
     backgroundColor: "white",
     padding: 12,

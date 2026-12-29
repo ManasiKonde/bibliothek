@@ -3,7 +3,6 @@ import { useBooks } from "@/src/context/BookContext";
 import type { Rental, RentalStatus } from "@/src/types/models";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { readAsStringAsync } from "expo-file-system/legacy";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
@@ -15,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { supabase } from "@/src/lib/supabaseClient";
+import { MAX_PHOTOS, uploadPhotos } from "@/src/lib/photos";
 
 function formatDate(iso: string): string {
   try {
@@ -106,34 +105,26 @@ export default function RentalDetailScreen() {
 
   const isBuyer = rental.buyer_id === user.id;
   const dueDate = rental.extended_due_date ?? rental.due_date;
-  const pickReturnImages = async (): Promise<string[]> => {
+  /** Null means the seller backed out or the upload failed, so the return is not recorded. */
+  const pickReturnImages = async (): Promise<string[] | null> => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm.granted) return [];
+    if (!perm.granted) {
+      Alert.alert("Permission required", "Please allow access to your gallery.");
+      return null;
+    }
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsMultipleSelection: true,
+      selectionLimit: MAX_PHOTOS,
       quality: 0.8,
     });
-    if (result.canceled || !user) return [];
-    const uploaded: string[] = [];
-    for (const asset of result.assets.slice(0, 5)) {
-      try {
-        const base64 = await readAsStringAsync(asset.uri, { encoding: "base64" });
-        const binary = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-        const ext = asset.uri.split(".").pop()?.split("?")[0] ?? "jpg";
-        const path = `${user.id}/return_${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
-        const { error } = await supabase.storage.from("book-images").upload(path, binary, {
-          contentType: ext === "png" ? "image/png" : "image/jpeg",
-        });
-        if (!error) {
-          const { data } = supabase.storage.from("book-images").getPublicUrl(path);
-          uploaded.push(data.publicUrl);
-        }
-      } catch {
-        /* skip */
-      }
+    if (result.canceled) return null;
+    try {
+      return await uploadPhotos(user.id, result.assets.slice(0, MAX_PHOTOS).map((a) => a.uri));
+    } catch (e) {
+      Alert.alert("Upload failed", e instanceof Error ? e.message : "Try again.");
+      return null;
     }
-    return uploaded;
   };
 
   const handleMarkReturned = () => {
@@ -141,14 +132,15 @@ export default function RentalDetailScreen() {
       "Mark as returned",
       "Add return condition photos (optional)?",
       [
-        { text: "Skip", style: "cancel", onPress: () => confirmMarkReturned([]) },
+        { text: "Cancel", style: "cancel" },
+        { text: "No photos", onPress: () => confirmMarkReturned([]) },
         {
           text: "Add photos",
           onPress: async () => {
             setUploading(true);
             const urls = await pickReturnImages();
             setUploading(false);
-            confirmMarkReturned(urls);
+            if (urls) confirmMarkReturned(urls);
           },
         },
       ]
@@ -162,38 +154,29 @@ export default function RentalDetailScreen() {
     const daysLate = Math.max(0, Math.ceil((returned.getTime() - due.getTime()) / (24 * 60 * 60 * 1000)));
     const lateFee = daysLate * rental.late_penalty_per_day;
 
-    if (lateFee > 0) {
+    const finish = (damageFee: number) =>
+      doMarkReturned(returnDate, returnImageUrls, {
+        lateFeeCharged: lateFee,
+        damageFeeCharged: damageFee,
+      });
+    const lateNote =
+      lateFee > 0 ? `Returned ${daysLate} day(s) late. A late fee of ₹ ${lateFee} will be recorded. ` : "";
+
+    if (rental.damage_penalty > 0) {
       Alert.alert(
-        "Late return",
-        `Returned ${daysLate} day(s) late. Late fee: Rs ${lateFee}. Settle it directly with the renter.`,
+        "Any damage?",
+        `${lateNote}Settle any fees directly with the renter.`,
         [
           { text: "Cancel", style: "cancel" },
-          {
-            text: "Confirm",
-            onPress: () =>
-              doMarkReturned(returnDate, returnImageUrls, {
-                lateFeeCharged: lateFee,
-                damageFeeCharged: 0,
-              }),
-          },
+          { text: "No damage", onPress: () => finish(0) },
+          { text: `Damaged: ₹ ${rental.damage_penalty}`, onPress: () => finish(rental.damage_penalty) },
         ]
       );
     } else {
-      Alert.alert(
-        "Charge for damage?",
-        "Record the damage penalty (Rs " + rental.damage_penalty + ")? Settle it directly with the renter.",
-        [
-          { text: "No damage", onPress: () => doMarkReturned(returnDate, returnImageUrls, { lateFeeCharged: 0, damageFeeCharged: 0 }) },
-          {
-            text: "Yes, record Rs " + rental.damage_penalty,
-            onPress: () =>
-              doMarkReturned(returnDate, returnImageUrls, {
-                lateFeeCharged: 0,
-                damageFeeCharged: rental.damage_penalty,
-              }),
-          },
-        ]
-      );
+      Alert.alert("Complete this rental?", `${lateNote}This cannot be undone.`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Complete", onPress: () => finish(0) },
+      ]);
     }
   };
 
@@ -242,22 +225,22 @@ export default function RentalDetailScreen() {
         <View style={styles.block}>
           <Text style={styles.blockTitle}>Terms</Text>
           <Text style={styles.termsText}>{rental.usage_rules}</Text>
-          <Text style={styles.row}>Damage penalty: Rs {rental.damage_penalty}</Text>
-          <Text style={styles.row}>Late penalty: Rs {rental.late_penalty_per_day} per day</Text>
+          <Text style={styles.row}>Damage penalty: ₹ {rental.damage_penalty}</Text>
+          <Text style={styles.row}>Late penalty: ₹ {rental.late_penalty_per_day} per day</Text>
         </View>
 
         <View style={styles.block}>
           <Text style={styles.blockTitle}>Amounts</Text>
-          <Text style={styles.row}>Rental fee: Rs {rental.rental_fee}</Text>
+          <Text style={styles.row}>Rental fee: ₹ {rental.rental_fee}</Text>
           {rental.extension_fee != null && rental.extension_fee > 0 ? (
-            <Text style={styles.row}>Extension fee: Rs {rental.extension_fee}</Text>
+            <Text style={styles.row}>Extension fee: ₹ {rental.extension_fee}</Text>
           ) : null}
-          <Text style={styles.row}>Security deposit: Rs {rental.security_deposit}</Text>
+          <Text style={styles.row}>Security deposit: ₹ {rental.security_deposit}</Text>
           {rental.late_fee_charged > 0 ? (
-            <Text style={styles.row}>Late fee: Rs {rental.late_fee_charged}</Text>
+            <Text style={styles.row}>Late fee: ₹ {rental.late_fee_charged}</Text>
           ) : null}
           {rental.damage_fee_charged > 0 ? (
-            <Text style={styles.row}>Damage fee: Rs {rental.damage_fee_charged}</Text>
+            <Text style={styles.row}>Damage fee: ₹ {rental.damage_fee_charged}</Text>
           ) : null}
         </View>
 
@@ -267,7 +250,7 @@ export default function RentalDetailScreen() {
             {transactions.map((tx, i) => (
               <View key={i} style={styles.txRow}>
                 <Text style={styles.txType}>{tx.type.replace(/_/g, " ")}</Text>
-                <Text style={styles.txAmount}>{tx.amount_paise >= 0 ? "+" : ""}Rs {(tx.amount_paise / 100).toFixed(2)}</Text>
+                <Text style={styles.txAmount}>{tx.amount_paise >= 0 ? "+" : ""}₹ {(tx.amount_paise / 100).toFixed(2)}</Text>
               </View>
             ))}
           </View>

@@ -1,11 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
   useState,
 } from "react";
+import { deletePhotos } from "../lib/photos";
 import { supabase } from "../lib/supabaseClient";
 import type {
   Book,
@@ -26,11 +28,12 @@ import { useAuth } from "./AuthContext";
 type BookContextType = {
   books: Book[];
   loading: boolean;
+  booksError: boolean;
   fetchBooks: () => Promise<void>;
   addBook: (book: Book) => Promise<{ ok: boolean; error?: string }>;
   deleteBook: (bookId: string) => Promise<{ ok: boolean; error?: string }>;
   markAsSold: (bookId: string) => Promise<boolean>;
-  clearAllBooks: () => Promise<void>;
+  clearAllBooks: () => Promise<boolean>;
   getReviews: (bookId: string) => Promise<Review[]>;
   addReview: (
     bookId: string,
@@ -51,10 +54,11 @@ type BookContextType = {
     orderId: string,
     status: "shipped" | "delivered"
   ) => Promise<boolean>;
-  getMessages: (bookId: string, otherUserId?: string) => Promise<Message[]>;
+  /** Null means the messages could not be loaded. */
+  getMessages: (bookId: string, otherUserId: string) => Promise<Message[] | null>;
   getConversations: () => Promise<Conversation[]>;
   getUnreadCount: () => Promise<number>;
-  markMessagesAsRead: (bookId: string) => Promise<void>;
+  markMessagesAsRead: (bookId: string, otherUserId: string) => Promise<void>;
   sendMessage: (
     bookId: string,
     toUserId: string,
@@ -76,7 +80,9 @@ type BookContextType = {
 
 const BookContext = createContext<BookContextType | undefined>(undefined);
 
-const STORAGE_WISHLIST = "bibliothek_wishlist";
+// The plain key is from when all accounts on a phone shared one wishlist.
+const OLD_WISHLIST_KEY = "bibliothek_wishlist";
+const wishlistKey = (userId: string) => `${OLD_WISHLIST_KEY}_${userId}`;
 
 function parseImages(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter((u): u is string => typeof u === "string");
@@ -127,32 +133,106 @@ function mapRowToBook(row: Record<string, unknown>): Book {
   };
 }
 
+function mapRowToOrder(row: Record<string, unknown>): Order {
+  return {
+    id: String(row.id),
+    buyer_id: String(row.buyer_id ?? ""),
+    buyer_name: String(row.buyer_name ?? ""),
+    book_id: String(row.book_id ?? ""),
+    book_title: String(row.book_title ?? ""),
+    seller_id: String(row.seller_id ?? ""),
+    status: (row.status as OrderStatus) ?? "completed",
+    return_reason: row.return_reason != null ? String(row.return_reason) : undefined,
+    created_at: String(row.created_at ?? ""),
+    delivery_address: row.delivery_address != null ? String(row.delivery_address) : undefined,
+    delivery_city: row.delivery_city != null ? String(row.delivery_city) : undefined,
+    delivery_pincode: row.delivery_pincode != null ? String(row.delivery_pincode) : undefined,
+    delivery_phone: row.delivery_phone != null ? String(row.delivery_phone) : undefined,
+    delivery_lat: row.delivery_lat != null ? Number(row.delivery_lat) : undefined,
+    delivery_lng: row.delivery_lng != null ? Number(row.delivery_lng) : undefined,
+  };
+}
+
+function mapRowToRental(row: Record<string, unknown>): Rental {
+  return {
+    id: String(row.id),
+    book_id: String(row.book_id ?? ""),
+    book_title: row.book_title != null ? String(row.book_title) : null,
+    seller_id: String(row.seller_id ?? ""),
+    buyer_id: String(row.buyer_id ?? ""),
+    buyer_name: row.buyer_name != null ? String(row.buyer_name) : null,
+    rental_days: Number(row.rental_days ?? 0),
+    usage_rules: String(row.usage_rules ?? ""),
+    damage_penalty: Number(row.damage_penalty ?? 0),
+    late_penalty_per_day: Number(row.late_penalty_per_day ?? 0),
+    rental_fee: Number(row.rental_fee ?? 0),
+    security_deposit: Number(row.security_deposit ?? 0),
+    extension_fee: row.extension_fee != null ? Number(row.extension_fee) : null,
+    extension_days: row.extension_days != null ? Number(row.extension_days) : null,
+    late_fee_charged: Number(row.late_fee_charged ?? 0),
+    damage_fee_charged: Number(row.damage_fee_charged ?? 0),
+    start_date: row.start_date != null ? String(row.start_date) : null,
+    due_date: String(row.due_date ?? ""),
+    return_date: row.return_date != null ? String(row.return_date) : null,
+    extended_due_date: row.extended_due_date != null ? String(row.extended_due_date) : null,
+    status: (row.status as RentalStatus) ?? "active",
+    pre_rental_images: Array.isArray(row.pre_rental_images) ? (row.pre_rental_images as string[]) : null,
+    return_images: Array.isArray(row.return_images) ? (row.return_images as string[]) : null,
+    extension_used: Boolean(row.extension_used),
+    created_at: String(row.created_at ?? ""),
+    updated_at: String(row.updated_at ?? ""),
+    delivery_address: row.delivery_address != null ? String(row.delivery_address) : null,
+    delivery_city: row.delivery_city != null ? String(row.delivery_city) : null,
+    delivery_pincode: row.delivery_pincode != null ? String(row.delivery_pincode) : null,
+    delivery_phone: row.delivery_phone != null ? String(row.delivery_phone) : null,
+    delivery_lat: row.delivery_lat != null ? Number(row.delivery_lat) : null,
+    delivery_lng: row.delivery_lng != null ? Number(row.delivery_lng) : null,
+  };
+}
+
 export function BookProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [books, setBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
-  const [wishlist, setWishlist] = useState<string[]>([]);
+  const [booksError, setBooksError] = useState(false);
+  const [saved, setSaved] = useState<{ owner: string | null; ids: string[] }>({ owner: null, ids: [] });
+  const userId = user?.id;
+  const wishlist = useMemo(
+    () => (userId && saved.owner === userId ? saved.ids : []),
+    [saved, userId]
+  );
 
-  // Load wishlist from storage
+  // Each account has its own wishlist on this phone.
   useEffect(() => {
+    if (!userId) return;
+    let active = true;
     const load = async () => {
+      let ids: string[] = [];
       try {
-        const raw = await AsyncStorage.getItem(STORAGE_WISHLIST);
-        if (raw) setWishlist(JSON.parse(raw));
+        let raw = await AsyncStorage.getItem(wishlistKey(userId));
+        if (raw == null) {
+          raw = await AsyncStorage.getItem(OLD_WISHLIST_KEY);
+          if (raw != null) {
+            await AsyncStorage.setItem(wishlistKey(userId), raw);
+            await AsyncStorage.removeItem(OLD_WISHLIST_KEY);
+          }
+        }
+        if (raw) ids = JSON.parse(raw);
       } catch {}
+      if (active) setSaved({ owner: userId, ids });
     };
     load();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   useEffect(() => {
-    AsyncStorage.setItem(STORAGE_WISHLIST, JSON.stringify(wishlist)).catch(
-      () => {}
-    );
-  }, [wishlist]);
+    if (!saved.owner) return;
+    AsyncStorage.setItem(wishlistKey(saved.owner), JSON.stringify(saved.ids)).catch(() => {});
+  }, [saved]);
 
-  const fetchBooks = async () => {
-    setLoading(true);
-
+  const fetchBooks = useCallback(async () => {
     const { data, error } = await supabase
       .from("books")
       .select("*")
@@ -160,26 +240,24 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
 
     if (error) {
       console.error("Fetch error:", error.message);
+      setBooksError(true);
       setLoading(false);
       return;
     }
 
     const mapped = (data ?? []).map((row) => mapRowToBook(row as Record<string, unknown>));
     setBooks(mapped);
+    setBooksError(false);
     setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchBooks();
   }, []);
 
-  // Refetch when logged-in user changes so each account sees the full marketplace
+  // Load on start, and again when the account changes.
   useEffect(() => {
-    if (user?.id != null) fetchBooks();
-  }, [user?.id]);
+    fetchBooks();
+  }, [fetchBooks, userId]);
 
   // ➕ Add Book to Supabase
-  const addBook = async (book: Book): Promise<{ ok: boolean; error?: string }> => {
+  const addBook = useCallback(async (book: Book): Promise<{ ok: boolean; error?: string }> => {
     const payload: Record<string, unknown> = {
       title: book.title,
       price: Number(book.price),
@@ -211,14 +289,14 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
 
     await fetchBooks();
     return { ok: true };
-  };
+  }, [fetchBooks]);
 
-  const deleteBook = async (bookId: string): Promise<{ ok: boolean; error?: string }> => {
+  const deleteBook = useCallback(async (bookId: string): Promise<{ ok: boolean; error?: string }> => {
     const { data, error } = await supabase
       .from("books")
       .delete()
       .eq("id", bookId)
-      .select("id");
+      .select("images");
     if (error) {
       console.error("Delete book error:", error.message);
       return { ok: false, error: error.message };
@@ -226,24 +304,26 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     if (!data || data.length === 0) {
       return { ok: false, error: "Listing not found or you don't have permission to delete it." };
     }
+    await deletePhotos(parseImages(data[0].images));
     await fetchBooks();
     return { ok: true };
-  };
+  }, [fetchBooks]);
 
-  const markAsSold = async (bookId: string): Promise<boolean> => {
-    const { error } = await supabase
+  const markAsSold = useCallback(async (bookId: string): Promise<boolean> => {
+    const { data, error } = await supabase
       .from("books")
       .update({ sold_at: new Date().toISOString() })
-      .eq("id", bookId);
-    if (error) {
-      console.error("Mark as sold error:", error.message);
+      .eq("id", bookId)
+      .select("id");
+    if (error || !data.length) {
+      console.error("Mark as sold error:", error?.message ?? "no change");
       return false;
     }
     await fetchBooks();
     return true;
-  };
+  }, [fetchBooks]);
 
-  const getReviews = async (bookId: string): Promise<Review[]> => {
+  const getReviews = useCallback(async (bookId: string): Promise<Review[]> => {
     const { data, error } = await supabase
       .from("reviews")
       .select("*")
@@ -261,9 +341,9 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       comment: String(row.comment ?? ""),
       createdAt: String(row.created_at ?? ""),
     }));
-  };
+  }, []);
 
-  const addReview = async (
+  const addReview = useCallback(async (
     bookId: string,
     review: { rating: number; comment: string },
     user: { id: string; name: string | null }
@@ -282,61 +362,50 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       return false;
     }
     return true;
-  };
+  }, []);
 
-  const clearAllBooks = async () => {
+  const clearAllBooks = useCallback(async (): Promise<boolean> => {
     const { data: session } = await supabase.auth.getSession();
     const userId = session?.session?.user?.id;
     if (!userId) {
       console.error("Delete error: not authenticated");
-      return;
+      return false;
     }
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("books")
       .delete()
-      .eq("seller_id", userId);
+      .eq("seller_id", userId)
+      .select("images");
 
     if (error) {
       console.error("Delete error:", error.message);
-      return;
+      return false;
     }
 
+    await deletePhotos(data.flatMap((row) => parseImages(row.images)));
     await fetchBooks();
-  };
+    return true;
+  }, [fetchBooks]);
 
-  const toggleWishlist = (bookId: string) => {
-    setWishlist((prev) =>
-      prev.includes(bookId)
-        ? prev.filter((id) => id !== bookId)
-        : [bookId, ...prev]
+  const toggleWishlist = useCallback((bookId: string) => {
+    setSaved((prev) =>
+      prev.owner
+        ? {
+            ...prev,
+            ids: prev.ids.includes(bookId)
+              ? prev.ids.filter((id) => id !== bookId)
+              : [bookId, ...prev.ids],
+          }
+        : prev
     );
-  };
+  }, []);
 
-  const isWishlisted = (bookId: string) => wishlist.includes(bookId);
+  const isWishlisted = useCallback((bookId: string) => wishlist.includes(bookId), [wishlist]);
 
-  const clearWishlist = () => setWishlist([]);
+  const clearWishlist = useCallback(() => setSaved((prev) => ({ ...prev, ids: [] })), []);
 
-  function mapRowToOrder(row: Record<string, unknown>): Order {
-    return {
-      id: String(row.id),
-      buyer_id: String(row.buyer_id ?? ""),
-      buyer_name: String(row.buyer_name ?? ""),
-      book_id: String(row.book_id ?? ""),
-      book_title: String(row.book_title ?? ""),
-      seller_id: String(row.seller_id ?? ""),
-      status: (row.status as OrderStatus) ?? "completed",
-      return_reason: row.return_reason != null ? String(row.return_reason) : undefined,
-      created_at: String(row.created_at ?? ""),
-      delivery_address: row.delivery_address != null ? String(row.delivery_address) : undefined,
-      delivery_city: row.delivery_city != null ? String(row.delivery_city) : undefined,
-      delivery_pincode: row.delivery_pincode != null ? String(row.delivery_pincode) : undefined,
-      delivery_phone: row.delivery_phone != null ? String(row.delivery_phone) : undefined,
-      delivery_lat: row.delivery_lat != null ? Number(row.delivery_lat) : undefined,
-      delivery_lng: row.delivery_lng != null ? Number(row.delivery_lng) : undefined,
-    };
-  }
 
-  const getOrdersForUser = async (userId: string): Promise<Order[]> => {
+  const getOrdersForUser = useCallback(async (userId: string): Promise<Order[]> => {
     const { data, error } = await supabase
       .from("orders")
       .select("*")
@@ -349,44 +418,46 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     return (data ?? []).map((row) =>
       mapRowToOrder(row as Record<string, unknown>)
     );
-  };
+  }, []);
 
-  const requestReturn = async (orderId: string, reason?: string): Promise<boolean> => {
+  const requestReturn = useCallback(async (orderId: string, reason?: string): Promise<boolean> => {
     const payload: { status: string; return_reason?: string } = { status: "return_requested" };
     if (reason != null && String(reason).trim() !== "") payload.return_reason = String(reason).trim();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("orders")
       .update(payload)
       .eq("id", orderId)
-      .in("status", ["completed", "confirmed", "shipped", "delivered"]);
-    if (error) {
-      console.error("Request return error:", error.message);
+      .in("status", ["completed", "confirmed", "shipped", "delivered"])
+      .select("id");
+    if (error || !data.length) {
+      console.error("Request return error:", error?.message ?? "no change");
       return false;
     }
     return true;
-  };
+  }, []);
 
-  const setOrderReturnStatus = async (
+  const setOrderReturnStatus = useCallback(async (
     orderId: string,
     status: "return_approved" | "return_rejected"
   ): Promise<boolean> => {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("orders")
       .update({ status })
       .eq("id", orderId)
-      .eq("status", "return_requested");
-    if (error) {
-      console.error("Set return status error:", error.message);
+      .eq("status", "return_requested")
+      .select("id");
+    if (error || !data.length) {
+      console.error("Set return status error:", error?.message ?? "no change");
       return false;
     }
     return true;
-  };
+  }, []);
 
-  const getMessages = async (
+  const getMessages = useCallback(async (
     bookId: string,
-    _otherUserId?: string
-  ): Promise<Message[]> => {
-    if (!user?.id) return [];
+    otherUserId: string
+  ): Promise<Message[] | null> => {
+    if (!user?.id) return null;
 
     const { data, error } = await supabase
       .from("messages")
@@ -395,11 +466,15 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       .order("created_at", { ascending: true });
 
     if (error) {
-      console.error("Get messages error:", error.message);
-      return [];
+      console.warn("Get messages error:", error.message);
+      return null;
     }
 
-    return (data ?? []).map((row) => {
+    // The database returns only this user's own messages; keep those with this person.
+    const thread = (data ?? []).filter(
+      (m) => m.from_user_id === otherUserId || m.to_user_id === otherUserId
+    );
+    return thread.map((row) => {
       const r = row as Record<string, unknown>;
       return {
         id: String(r.id ?? ""),
@@ -409,16 +484,17 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
         to_user_id: String(r.to_user_id ?? ""),
         text: String(r.text ?? ""),
         created_at: String(r.created_at ?? ""),
+        read_at: r.read_at != null ? String(r.read_at) : null,
       };
     });
-  };
+  }, [user?.id]);
 
-  const getConversations = async (): Promise<Conversation[]> => {
+  const getConversations = useCallback(async (): Promise<Conversation[]> => {
     if (!user?.id) return [];
 
     const { data, error } = await supabase
       .from("messages")
-      .select("book_id, book_title, from_user_id, to_user_id, text, created_at")
+      .select("book_id, book_title, from_user_id, to_user_id, text, created_at, read_at")
       .or(`from_user_id.eq.${user.id},to_user_id.eq.${user.id}`)
       .order("created_at", { ascending: false });
 
@@ -427,7 +503,7 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       return [];
     }
 
-    const byKey = new Map<string, { last: string; at: string; title: string }>();
+    const byKey = new Map<string, { last: string; at: string; title: string; unread: number }>();
     for (const row of data ?? []) {
       const r = row as Record<string, unknown>;
       const bookId = String(r.book_id ?? "");
@@ -441,8 +517,10 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
           last: String(r.text ?? ""),
           at: String(r.created_at ?? ""),
           title: r.book_title != null ? String(r.book_title) : "Chat",
+          unread: 0,
         });
       }
+      if (r.to_user_id === user.id && r.read_at == null) byKey.get(key)!.unread += 1;
     }
 
     return Array.from(byKey.entries()).map(([key, v]) => {
@@ -453,11 +531,12 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
         otherUserId,
         lastMessageText: v.last,
         lastMessageAt: v.at,
+        unread: v.unread,
       };
     });
-  };
+  }, [user?.id]);
 
-  const getUnreadCount = async (): Promise<number> => {
+  const getUnreadCount = useCallback(async (): Promise<number> => {
     if (!user?.id) return 0;
     const { count, error } = await supabase
       .from("messages")
@@ -469,19 +548,20 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       return 0;
     }
     return count ?? 0;
-  };
+  }, [user?.id]);
 
-  const markMessagesAsRead = async (bookId: string): Promise<void> => {
+  const markMessagesAsRead = useCallback(async (bookId: string, otherUserId: string): Promise<void> => {
     if (!user?.id) return;
     await supabase
       .from("messages")
       .update({ read_at: new Date().toISOString() })
       .eq("book_id", bookId)
+      .eq("from_user_id", otherUserId)
       .eq("to_user_id", user.id)
       .is("read_at", null);
-  };
+  }, [user?.id]);
 
-  const sendMessage = async (
+  const sendMessage = useCallback(async (
     bookId: string,
     toUserId: string,
     text: string,
@@ -519,63 +599,44 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       });
 
     return true;
-  };
+  }, [user?.id]);
 
-  const updateOrderStatus = async (
+  const updateOrderStatus = useCallback(async (
     orderId: string,
     status: "shipped" | "delivered"
   ): Promise<boolean> => {
     const prev = status === "shipped" ? "confirmed" : "shipped";
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("orders")
       .update({ status })
       .eq("id", orderId)
-      .eq("status", prev);
-    if (error) {
-      console.error("Update order status error:", error.message);
+      .eq("status", prev)
+      .select("id");
+    if (error || !data.length) {
+      console.error("Update order status error:", error?.message ?? "no change");
       return false;
     }
     return true;
-  };
+  }, []);
 
-  function mapRowToRental(row: Record<string, unknown>): Rental {
-    return {
-      id: String(row.id),
-      book_id: String(row.book_id ?? ""),
-      book_title: row.book_title != null ? String(row.book_title) : null,
-      seller_id: String(row.seller_id ?? ""),
-      buyer_id: String(row.buyer_id ?? ""),
-      buyer_name: row.buyer_name != null ? String(row.buyer_name) : null,
-      rental_days: Number(row.rental_days ?? 0),
-      usage_rules: String(row.usage_rules ?? ""),
-      damage_penalty: Number(row.damage_penalty ?? 0),
-      late_penalty_per_day: Number(row.late_penalty_per_day ?? 0),
-      rental_fee: Number(row.rental_fee ?? 0),
-      security_deposit: Number(row.security_deposit ?? 0),
-      extension_fee: row.extension_fee != null ? Number(row.extension_fee) : null,
-      extension_days: row.extension_days != null ? Number(row.extension_days) : null,
-      late_fee_charged: Number(row.late_fee_charged ?? 0),
-      damage_fee_charged: Number(row.damage_fee_charged ?? 0),
-      start_date: row.start_date != null ? String(row.start_date) : null,
-      due_date: String(row.due_date ?? ""),
-      return_date: row.return_date != null ? String(row.return_date) : null,
-      extended_due_date: row.extended_due_date != null ? String(row.extended_due_date) : null,
-      status: (row.status as RentalStatus) ?? "active",
-      pre_rental_images: Array.isArray(row.pre_rental_images) ? (row.pre_rental_images as string[]) : null,
-      return_images: Array.isArray(row.return_images) ? (row.return_images as string[]) : null,
-      extension_used: Boolean(row.extension_used),
-      created_at: String(row.created_at ?? ""),
-      updated_at: String(row.updated_at ?? ""),
-      delivery_address: row.delivery_address != null ? String(row.delivery_address) : null,
-      delivery_city: row.delivery_city != null ? String(row.delivery_city) : null,
-      delivery_pincode: row.delivery_pincode != null ? String(row.delivery_pincode) : null,
-      delivery_phone: row.delivery_phone != null ? String(row.delivery_phone) : null,
-      delivery_lat: row.delivery_lat != null ? Number(row.delivery_lat) : null,
-      delivery_lng: row.delivery_lng != null ? Number(row.delivery_lng) : null,
-    };
-  }
 
-  const getRentalsForUser = async (userId: string): Promise<Rental[]> => {
+  const refreshRentalOverdueStatus = useCallback(async (): Promise<void> => {
+    const now = new Date().toISOString();
+    await supabase
+      .from("rentals")
+      .update({ status: "overdue", updated_at: now })
+      .eq("status", "active")
+      .lt("due_date", now)
+      .is("extended_due_date", null);
+    await supabase
+      .from("rentals")
+      .update({ status: "overdue", updated_at: now })
+      .eq("status", "active")
+      .not("extended_due_date", "is", null)
+      .lt("extended_due_date", now);
+  }, []);
+
+  const getRentalsForUser = useCallback(async (userId: string): Promise<Rental[]> => {
     await refreshRentalOverdueStatus();
     const { data, error } = await supabase
       .from("rentals")
@@ -587,9 +648,9 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       return [];
     }
     return (data ?? []).map((row) => mapRowToRental(row as Record<string, unknown>));
-  };
+  }, [refreshRentalOverdueStatus]);
 
-  const getViolationStatus = async (userId: string): Promise<RentalViolation | null> => {
+  const getViolationStatus = useCallback(async (userId: string): Promise<RentalViolation | null> => {
     const { data, error } = await supabase
       .from("rental_violations")
       .select("*")
@@ -604,9 +665,9 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       blocked: Boolean(row.blocked),
       updated_at: String(row.updated_at ?? ""),
     };
-  };
+  }, []);
 
-  const markRentalReturned = async (
+  const markRentalReturned = useCallback(async (
     rentalId: string,
     returnDate: string,
     returnImages?: string[],
@@ -620,8 +681,8 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     if (returnImages?.length) updates.return_images = returnImages;
     if (options?.lateFee != null) updates.late_fee_charged = options.lateFee;
     if (options?.damageFee != null) updates.damage_fee_charged = options.damageFee;
-    const { error } = await supabase.from("rentals").update(updates).eq("id", rentalId);
-    if (error) return false;
+    const { data, error } = await supabase.from("rentals").update(updates).eq("id", rentalId).select("id");
+    if (error || !data.length) return false;
     if (options?.lateFee != null && options.lateFee > 0) {
       await supabase.from("rental_transactions").insert({
         rental_id: rentalId,
@@ -639,25 +700,10 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       });
     }
     return true;
-  };
+  }, []);
 
-  const refreshRentalOverdueStatus = async (): Promise<void> => {
-    const now = new Date().toISOString();
-    await supabase
-      .from("rentals")
-      .update({ status: "overdue", updated_at: now })
-      .eq("status", "active")
-      .lt("due_date", now)
-      .is("extended_due_date", null);
-    await supabase
-      .from("rentals")
-      .update({ status: "overdue", updated_at: now })
-      .eq("status", "active")
-      .not("extended_due_date", "is", null)
-      .lt("extended_due_date", now);
-  };
 
-  const getRentalTransactions = async (
+  const getRentalTransactions = useCallback(async (
     rentalId: string
   ): Promise<{ type: string; amount_paise: number; notes: string | null; created_at: string }[]> => {
     const { data, error } = await supabase
@@ -672,20 +718,21 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       notes: row.notes != null ? String(row.notes) : null,
       created_at: String(row.created_at ?? ""),
     }));
-  };
+  }, []);
 
-  const updateRentalStatus = async (rentalId: string, status: RentalStatus): Promise<boolean> => {
+  const updateRentalStatus = useCallback(async (rentalId: string, status: RentalStatus): Promise<boolean> => {
     const { error } = await supabase
       .from("rentals")
       .update({ status, updated_at: new Date().toISOString() })
       .eq("id", rentalId);
     return !error;
-  };
+  }, []);
 
   const value = useMemo(
     () => ({
       books,
       loading,
+      booksError,
       fetchBooks,
       addBook,
       deleteBook,
@@ -713,7 +760,7 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       refreshRentalOverdueStatus,
       getRentalTransactions,
     }),
-    [books, loading, wishlist, addBook, clearAllBooks, deleteBook, getConversations, getMessages, getOrdersForUser, getRentalsForUser, getUnreadCount, isWishlisted, markAsSold, markMessagesAsRead, sendMessage]
+    [books, loading, booksError, wishlist, clearWishlist, toggleWishlist, fetchBooks, addBook, deleteBook, markAsSold, getReviews, addReview, clearAllBooks, getOrdersForUser, requestReturn, setOrderReturnStatus, getMessages, getConversations, getUnreadCount, markMessagesAsRead, sendMessage, updateOrderStatus, refreshRentalOverdueStatus, getRentalsForUser, getViolationStatus, markRentalReturned, getRentalTransactions, updateRentalStatus, isWishlisted]
   );
 
   return <BookContext.Provider value={value}>{children}</BookContext.Provider>;

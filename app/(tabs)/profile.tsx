@@ -7,7 +7,6 @@ import {
   FlatList,
   Image,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,7 +17,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ProfileScreen() {
-  const { user, updateName, updateLocation, updateAddress, logout } = useAuth();
+  const { user, updateProfile, logout } = useAuth();
   const { books, clearAllBooks } = useBooks();
   const router = useRouter();
 
@@ -67,21 +66,23 @@ export default function ProfileScreen() {
       return;
     }
 
+    const pincode = addressPincode.trim();
+    if (pincode && pincode.length !== 6) {
+      Alert.alert("Invalid pincode", "Enter a 6-digit pincode, or leave it empty.");
+      return;
+    }
+
     try {
       setSaving(true);
-      await updateName(cleanName);
-      await updateLocation(cleanLocation);
-      const line = addressLine.trim();
-      const city = addressCity.trim();
-      const pincode = addressPincode.trim();
-      if (line || city || pincode) {
-        await updateAddress(
-          line || "",
-          city || "",
-          pincode || ""
-        );
-      }
-      Alert.alert("Saved", "Your profile was updated.");
+      const res = await updateProfile({
+        name: cleanName,
+        location: cleanLocation,
+        address_line: addressLine.trim(),
+        address_city: addressCity.trim(),
+        address_pincode: pincode,
+      });
+      if (res.ok) Alert.alert("Saved", "Your profile was updated.");
+      else Alert.alert("Not saved", res.error ?? "Check your connection and try again.");
     } finally {
       setSaving(false);
     }
@@ -94,23 +95,30 @@ export default function ProfileScreen() {
         text: "Logout",
         style: "destructive",
         onPress: async () => {
-          await logout();
+          const res = await logout();
+          if (!res.ok) {
+            Alert.alert("Could not log out", res.error ?? "Try again.");
+            return;
+          }
           router.replace("/(auth)/login");
         },
       },
     ]);
   };
 
-  const onClearBooks = () => {
+  const onDeleteListings = () => {
     Alert.alert(
-      "Clear all books?",
-      "This removes all listings from local storage (demo reset).",
+      `Delete all ${myListingsCount} listings?`,
+      "This permanently deletes your listings and their photos for everyone. It cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Clear",
+          text: "Delete all",
           style: "destructive",
-          onPress: () => clearAllBooks(),
+          onPress: async () => {
+            const ok = await clearAllBooks();
+            if (!ok) Alert.alert("Not deleted", "Check your connection and try again.");
+          },
         },
       ],
     );
@@ -136,8 +144,7 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <KeyboardAvoidingView
         style={styles.safe}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        behavior="padding"
       >
         <FlatList
           data={myBooks}
@@ -217,6 +224,7 @@ export default function ProfileScreen() {
             </Text>
           </>
         }
+        ListEmptyComponent={<Text style={styles.muted}>You have not listed any books yet.</Text>}
         renderItem={({ item }) => {
           const cover = item.images?.[0];
 
@@ -239,6 +247,7 @@ export default function ProfileScreen() {
                 </Text>
                 <Text style={styles.muted}>
                   {item.condition} • ₹ {item.price}
+                  {item.sold ? " • Sold" : item.listing_type === "rent" ? " • For rent" : ""}
                 </Text>
               </View>
             </Pressable>
@@ -285,9 +294,11 @@ export default function ProfileScreen() {
               <Text style={styles.secondaryText}>Logout</Text>
             </Pressable>
 
-            <Pressable style={styles.dangerBtn} onPress={onClearBooks}>
-              <Text style={styles.dangerText}>Clear All Books</Text>
-            </Pressable>
+            {myListingsCount > 0 ? (
+              <Pressable style={styles.dangerBtn} onPress={onDeleteListings}>
+                <Text style={styles.dangerText}>Delete all my listings</Text>
+              </Pressable>
+            ) : null}
 
             <View style={{ height: 40 }} />
           </>
@@ -306,7 +317,7 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     backgroundColor: "#F5F1E8",
   },
-  containerKeyboard: { paddingBottom: 220 },
+  containerKeyboard: { paddingBottom: 24 },
 
   title: {
     fontSize: 28,

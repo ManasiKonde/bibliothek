@@ -4,7 +4,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { Link, useRouter } from "expo-router";
 import { MotiView } from "moti";
 import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 
 export default function Login() {
   const { login } = useAuth();
@@ -16,6 +24,7 @@ export default function Login() {
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
 
   const trimmedEmail = email.trim();
 
@@ -30,15 +39,15 @@ export default function Login() {
     return errs;
   }, [trimmedEmail, password]);
 
-  const canSubmit = !loading && !fieldErrors.email && !fieldErrors.password;
+  // Errors appear only after the first attempt to submit.
+  const shownErrors = submitted ? fieldErrors : {};
+  const isValid = Object.keys(fieldErrors).length === 0;
 
   const onSubmit = async () => {
     setError(null);
 
-    if (!canSubmit) {
-      setError("Fix the highlighted fields first 🙂");
-      return;
-    }
+    setSubmitted(true);
+    if (!isValid || loading) return;
 
     setLoading(true);
     const res = await login(trimmedEmail, password);
@@ -53,7 +62,8 @@ export default function Login() {
   };
 
   return (
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.safe} behavior="padding">
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
       <MotiView
         from={{ opacity: 0, translateY: 10 }}
         animate={{ opacity: 1, translateY: 0 }}
@@ -76,33 +86,39 @@ export default function Login() {
         {/* Email */}
         <TextInput
           placeholder="Email"
+          placeholderTextColor="#6b7280"
           style={[
             styles.input,
-            fieldErrors.email ? styles.inputBad : styles.inputGood,
+            shownErrors.email ? styles.inputBad : styles.inputGood,
           ]}
           value={email}
           onChangeText={setEmail}
           autoCapitalize="none"
           keyboardType="email-address"
+          autoComplete="email"
+          autoCorrect={false}
         />
-        {fieldErrors.email ? (
-          <Text style={styles.hintBad}>{fieldErrors.email}</Text>
+        {shownErrors.email ? (
+          <Text style={styles.hintBad}>{shownErrors.email}</Text>
         ) : null}
 
         {/* Password + Eye */}
         <View
           style={[
             styles.passwordWrapper,
-            fieldErrors.password ? styles.inputBad : styles.inputGood,
+            shownErrors.password ? styles.inputBad : styles.inputGood,
           ]}
         >
           <TextInput
             placeholder="Password"
+          placeholderTextColor="#6b7280"
             style={styles.passwordInput}
             value={password}
             onChangeText={setPassword}
             secureTextEntry={secure}
             autoCapitalize="none"
+            autoComplete="current-password"
+            onSubmitEditing={onSubmit}
           />
 
           <Pressable
@@ -117,31 +133,40 @@ export default function Login() {
             />
           </Pressable>
         </View>
-        {fieldErrors.password ? (
-          <Text style={styles.hintBad}>{fieldErrors.password}</Text>
+        {shownErrors.password ? (
+          <Text style={styles.hintBad}>{shownErrors.password}</Text>
         ) : null}
 
         <Pressable
-          style={[styles.button, !canSubmit && styles.buttonDisabled]}
+          style={[styles.button, loading && styles.buttonDisabled]}
           onPress={onSubmit}
-          disabled={!canSubmit}
+          disabled={loading}
         >
           <Text style={styles.buttonText}>
             {loading ? "Logging in..." : "Login"}
           </Text>
         </Pressable>
 
+        <Link
+          href={{ pathname: "/(auth)/forgot", params: { email: trimmedEmail } }}
+          style={[styles.small, styles.link]}
+        >
+          Forgot password?
+        </Link>
+
         <Text style={styles.small}>
-          New here? <Link href="/(auth)/signup">Create account</Link>
+          New here? <Link href="/(auth)/signup" replace style={styles.link}>Create account</Link>
         </Text>
       </MotiView>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#F5F1E8" },
   container: {
-    flex: 1,
+    flexGrow: 1,
     padding: 20,
     justifyContent: "center",
     backgroundColor: "#F5F1E8",
@@ -213,6 +238,7 @@ const styles = StyleSheet.create({
     color: "#444",
   },
 
+  link: { color: "#0F3D3E", fontWeight: "900", textDecorationLine: "underline" },
   errorBox: {
     backgroundColor: "white",
     borderRadius: 12,

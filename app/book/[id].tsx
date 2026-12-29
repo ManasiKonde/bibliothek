@@ -5,12 +5,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Dimensions,
   Image,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -28,6 +28,7 @@ export default function BookDetails() {
   const { user } = useAuth();
   const {
     books,
+    loading,
     toggleWishlist,
     isWishlisted,
     deleteBook,
@@ -63,11 +64,19 @@ export default function BookDetails() {
     loadReviews();
   }, [loadReviews]);
 
+  if (!book && loading) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <ActivityIndicator size="large" color="#0F3D3E" style={{ marginTop: 80 }} />
+      </SafeAreaView>
+    );
+  }
+
   if (!book) {
     return (
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.notFound}>
-          <Text style={styles.notFoundText}>Book not found.</Text>
+          <Text style={styles.notFoundText}>This book is no longer listed.</Text>
           <Pressable style={styles.backBtn} onPress={() => router.back()}>
             <Text style={styles.backBtnText}>Go back</Text>
           </Pressable>
@@ -76,7 +85,7 @@ export default function BookDetails() {
     );
   }
 
-  const imageUris = book.images?.length ? book.images : [];
+  const imageUris = (book.images ?? []).filter((u) => u.startsWith("http"));
   const hasFlags =
     Array.isArray(book.flags) && book.flags.length > 0;
   const saved = isWishlisted(book.id);
@@ -113,7 +122,7 @@ export default function BookDetails() {
       setReviewRating(3);
       loadReviews();
     } else {
-      Alert.alert("Error", "Could not submit review.");
+      Alert.alert("Review not submitted", "Check your connection and try again.");
     }
   };
 
@@ -147,7 +156,7 @@ export default function BookDetails() {
   const handleMarkAsSold = () => {
     Alert.alert(
       "Mark as sold?",
-      "This will show a Sold chip and hide the Buy button.",
+      "Buyers will see it as sold. You cannot undo this.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -161,16 +170,13 @@ export default function BookDetails() {
     );
   };
 
-  const imageUrls = imageUris
-    .filter((u): u is string => typeof u === "string" && u.startsWith("http"))
-    .map((url) => ({ url }));
+  const imageUrls = imageUris.map((url) => ({ url }));
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <KeyboardAvoidingView
         style={styles.safe}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+        behavior="padding"
       >
         <ScrollView
           contentContainerStyle={[styles.container, styles.containerKeyboard]}
@@ -223,10 +229,7 @@ export default function BookDetails() {
                 onPress={() => openZoom(i)}
                 style={[
                   styles.galleryImage,
-                  {
-                    width: IMAGE_SIZE,
-                    marginRight: i < imageUris.length - 1 ? 12 : 0,
-                  },
+                  { width: IMAGE_SIZE },
                 ]}
               >
                 <Image
@@ -263,7 +266,10 @@ export default function BookDetails() {
         <Text style={styles.title}>{String(book.title)}</Text>
 
         <View style={styles.priceRow}>
-          <Text style={styles.price}>₹ {String(book.price)}</Text>
+          <Text style={styles.price}>
+            ₹ {String(book.price)}
+            {book.listing_type === "rent" && book.rental_days ? ` / ${book.rental_days} days` : ""}
+          </Text>
           <View style={styles.conditionChip}>
             <Text style={styles.conditionChipText}>
               {String(book.condition ?? "Condition")}
@@ -278,7 +284,7 @@ export default function BookDetails() {
 
         {book.seller ? (
           <View style={styles.sellerCard}>
-            <Text style={styles.sellerLabel}>Sold by</Text>
+            <Text style={styles.sellerLabel}>{book.listing_type === "rent" ? "Offered by" : "Sold by"}</Text>
             <Text style={styles.sellerName}>
               {String(book.seller.name)}
             </Text>
@@ -315,9 +321,12 @@ export default function BookDetails() {
             {book.usage_rules ? (
               <Text style={styles.rentalRow}>Usage rules: {book.usage_rules}</Text>
             ) : null}
-            <Text style={styles.rentalRow}>Damage penalty: Rs {book.damage_penalty ?? 0}</Text>
-            <Text style={styles.rentalRow}>Late return: Rs {book.late_penalty_per_day ?? 0} per day</Text>
-            <Text style={styles.rentalRow}>Security deposit: Rs {book.security_deposit ?? 0} (refundable)</Text>
+            <Text style={styles.rentalRow}>Damage penalty: ₹ {book.damage_penalty ?? 0}</Text>
+            {book.major_damage_penalty != null ? (
+              <Text style={styles.rentalRow}>Major damage penalty: ₹ {book.major_damage_penalty}</Text>
+            ) : null}
+            <Text style={styles.rentalRow}>Late return: ₹ {book.late_penalty_per_day ?? 0} per day</Text>
+            <Text style={styles.rentalRow}>Security deposit: ₹ {book.security_deposit ?? 0} (refundable)</Text>
           </View>
         ) : null}
 
@@ -422,6 +431,8 @@ export default function BookDetails() {
                     key={star}
                     onPress={() => setReviewRating(star)}
                     style={styles.starBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${star} star${star > 1 ? "s" : ""}`}
                   >
                     <Ionicons
                       name={star <= reviewRating ? "star" : "star-outline"}
@@ -439,6 +450,7 @@ export default function BookDetails() {
                 placeholderTextColor="#888"
                 style={styles.reviewInput}
                 multiline
+                maxLength={2000}
                 numberOfLines={3}
               />
               <Pressable
@@ -471,7 +483,16 @@ export default function BookDetails() {
           enableImageZoom
           enableSwipeDown
           onSwipeDown={() => setZoomVisible(false)}
+          saveToLocalByLongPress={false}
         />
+        <Pressable
+          style={styles.zoomClose}
+          onPress={() => setZoomVisible(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close photo"
+        >
+          <Ionicons name="close" size={26} color="white" />
+        </Pressable>
       </Modal>
     </SafeAreaView>
   );
@@ -480,7 +501,7 @@ export default function BookDetails() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#F5F1E8" },
   container: { paddingHorizontal: 20, paddingBottom: 20 },
-  containerKeyboard: { paddingBottom: 280 },
+  containerKeyboard: { paddingBottom: 40 },
 
   header: {
     flexDirection: "row",
@@ -692,6 +713,14 @@ const styles = StyleSheet.create({
   },
   reviewSubmitText: { color: "white", fontWeight: "800" },
   btnDisabled: { opacity: 0.6 },
+  zoomClose: {
+    position: "absolute",
+    top: 48,
+    right: 16,
+    padding: 10,
+    borderRadius: 999,
+    backgroundColor: "rgba(0,0,0,0.6)",
+  },
 
   notFound: { flex: 1, padding: 20, justifyContent: "center" },
   notFoundText: { fontSize: 16, color: "#444", marginBottom: 12 },

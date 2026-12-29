@@ -1,14 +1,9 @@
-import {
-  DarkTheme,
-  DefaultTheme,
-  ThemeProvider,
-} from "@react-navigation/native";
+import { DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { useColorScheme } from "@/hooks/use-color-scheme";
 import { AppFlowProvider } from "@/src/context/AppFlowContext";
 import { AuthProvider, useAuth } from "@/src/context/AuthContext";
 import { BookProvider } from "@/src/context/BookContext";
@@ -32,6 +27,12 @@ export const unstable_settings = {
   anchor: "index",
 };
 
+// All screens are designed for a light background, whatever the phone setting is.
+const LIGHT_THEME = {
+  ...DefaultTheme,
+  colors: { ...DefaultTheme.colors, background: "#F5F1E8", primary: "#0F3D3E" },
+};
+
 function RootNavigator() {
   const { initializing } = useAuth();
 
@@ -42,6 +43,7 @@ function RootNavigator() {
           flex: 1,
           justifyContent: "center",
           alignItems: "center",
+          backgroundColor: "#F5F1E8",
         }}
       >
         <Text style={{ color: "#0F3D3E", fontWeight: "900" }}>Loading…</Text>
@@ -52,7 +54,7 @@ function RootNavigator() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
-      <Stack.Screen name="onboarding" />
+      <Stack.Screen name="onboarding/index" />
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="modal" options={{ presentation: "modal" }} />
@@ -61,18 +63,14 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
-  const colorScheme = useColorScheme();
-
   return (
     <SafeAreaProvider>
       <AppFlowProvider>
         <AuthProvider>
           <BookProvider>
-            <ThemeProvider
-              value={colorScheme === "dark" ? DarkTheme : DefaultTheme}
-            >
+            <ThemeProvider value={LIGHT_THEME}>
               <RootNavigator />
-              <StatusBar style="auto" />
+              <StatusBar style="dark" />
             </ThemeProvider>
           </BookProvider>
         </AuthProvider>

@@ -2,6 +2,7 @@ import { useBooks } from "@/src/context/BookContext";
 import { useRouter } from "expo-router";
 import React, { useMemo } from "react";
 import {
+  Alert,
   FlatList,
   Image,
   Pressable,
@@ -22,6 +23,12 @@ export default function WishlistScreen() {
       .filter(Boolean) as typeof books;
   }, [books, wishlist]);
 
+  const onClear = () =>
+    Alert.alert("Clear wishlist?", "This removes all saved books from your wishlist.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Clear", style: "destructive", onPress: clearWishlist },
+    ]);
+
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.container}>
@@ -29,13 +36,13 @@ export default function WishlistScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>Wishlist</Text>
             <Text style={styles.subtitle}>
-              Saved books you don&apos;t wanna lose 💘
+              Books you saved for later
             </Text>
           </View>
 
-          {wishlist.length > 0 ? (
+          {savedBooks.length > 0 ? (
             <Pressable
-              onPress={clearWishlist}
+              onPress={onClear}
               style={styles.clearBtn}
               accessibilityRole="button"
             >
@@ -51,7 +58,7 @@ export default function WishlistScreen() {
           contentContainerStyle={{ paddingBottom: 24 }}
           ListEmptyComponent={
             <View style={styles.emptyWrap}>
-              <Text style={styles.emptyTitle}>No saved books yet 🥲</Text>
+              <Text style={styles.emptyTitle}>No saved books yet</Text>
               <Text style={styles.emptyText}>
                 Open a book and tap the heart to save it.
               </Text>
@@ -88,6 +95,7 @@ export default function WishlistScreen() {
                   </Text>
                   <Text style={styles.muted} numberOfLines={1}>
                     {condition} • ₹ {price}
+                    {item.sold ? " • Sold" : item.listing_type === "rent" ? " • For rent" : ""}
                   </Text>
                 </View>
               </Pressable>

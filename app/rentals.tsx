@@ -1,11 +1,13 @@
+import { ScreenHeader } from "@/components/screen-header";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Rental, RentalStatus } from "@/src/types/models";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  FlatList,
   Pressable,
   StyleSheet,
   Text,
@@ -53,15 +55,16 @@ export default function RentalsScreen() {
       setLoading(false);
       return;
     }
-    setLoading(true);
     const list = await getRentalsForUser(user.id);
     setRentals(list);
     setLoading(false);
   }, [user?.id, getRentalsForUser]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   if (!user) {
     return (
@@ -76,13 +79,7 @@ export default function RentalsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} accessibilityLabel="Back">
-          <Ionicons name="arrow-back" size={24} color="#0F3D3E" />
-        </Pressable>
-        <Text style={styles.headerTitle}>My Rentals</Text>
-        <View style={styles.backBtn} />
-      </View>
+      <ScreenHeader title="My Rentals" />
 
       {loading ? (
         <View style={styles.center}>
@@ -91,26 +88,27 @@ export default function RentalsScreen() {
       ) : rentals.length === 0 ? (
         <View style={styles.center}>
           <Text style={styles.muted}>No rentals yet.</Text>
-          <Text style={styles.mutedSmall}>Rent a book from a listing to see it here.</Text>
+          <Text style={styles.mutedSmall}>Renting in the app is coming soon.</Text>
         </View>
       ) : (
-        <View style={styles.list}>
-          {rentals.map((r) => (
+        <FlatList
+          data={rentals}
+          keyExtractor={(r) => r.id}
+          renderItem={({ item: r }) => (
             <Pressable
-              key={r.id}
               style={styles.row}
               onPress={() => router.push({ pathname: "/rental/[id]", params: { id: r.id } })}
             >
               <View style={styles.rowContent}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{r.book_title ?? "Book"}</Text>
                 <Text style={styles.rowMeta}>
-                  Due: {formatDate(r.extended_due_date ?? r.due_date)} · {statusLabel(r.status)}
+                  {r.seller_id === user.id ? "Lent" : "Borrowed"} · Due: {formatDate(r.extended_due_date ?? r.due_date)} · {statusLabel(r.status)}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#666" />
             </Pressable>
-          ))}
-        </View>
+          )}
+        />
       )}
     </SafeAreaView>
   );

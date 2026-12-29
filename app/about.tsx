@@ -1,3 +1,4 @@
+import { ScreenHeader } from "@/components/screen-header";
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -5,12 +6,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 export default function About() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
+      <ScreenHeader title="About Bibliothek" />
       <ScrollView
         style={styles.safe}
         contentContainerStyle={styles.container}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>About Bibliothek 📚</Text>
         <Text style={styles.subtitle}>Where the stories travel.</Text>
 
         <View style={styles.card}>
@@ -48,7 +49,6 @@ export default function About() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#F5F1E8" },
   container: { padding: 20 },
-  title: { fontSize: 26, fontWeight: "900", color: "#0F3D3E" },
   subtitle: { marginTop: 6, marginBottom: 14, color: "#2E5E4E" },
 
   card: {

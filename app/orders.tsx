@@ -1,8 +1,9 @@
+import { ScreenHeader } from "@/components/screen-header";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Order } from "@/src/types/models";
-import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -59,9 +60,6 @@ function statusLabel(status: Order["status"]): string {
   }
 }
 
-const DELIVERY_NOTE =
-  "Our delivery person will check the book before they officially return it.";
-
 export default function OrdersScreen() {
   const { user } = useAuth();
   const {
@@ -84,9 +82,11 @@ export default function OrdersScreen() {
     setOrders(list);
   }, [user?.id, getOrdersForUser]);
 
-  useEffect(() => {
-    load().finally(() => setLoading(false));
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      load().finally(() => setLoading(false));
+    }, [load])
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -109,8 +109,7 @@ export default function OrdersScreen() {
     () =>
       orders.filter(
         (o) =>
-          o.seller_id === user?.id &&
-          (o.status === "confirmed" || o.status === "shipped")
+          o.seller_id === user?.id && o.status !== "return_requested"
       ),
     [orders, user?.id]
   );
@@ -160,7 +159,7 @@ export default function OrdersScreen() {
   if (!user) {
     return (
       <SafeAreaView style={styles.safe} edges={["top"]}>
-        <Text style={styles.title}>My Orders</Text>
+        <ScreenHeader title="My Orders" />
         <Text style={styles.muted}>Please log in to see your orders.</Text>
       </SafeAreaView>
     );
@@ -169,7 +168,7 @@ export default function OrdersScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.safe} edges={["top"]}>
-        <Text style={styles.title}>My Orders</Text>
+        <ScreenHeader title="My Orders" />
         <ActivityIndicator size="large" color="#0F3D3E" style={styles.loader} />
       </SafeAreaView>
     );
@@ -177,6 +176,7 @@ export default function OrdersScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
+        <ScreenHeader title="My Orders" />
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.container}
@@ -188,7 +188,6 @@ export default function OrdersScreen() {
           />
         }
       >
-        <Text style={styles.title}>My Orders</Text>
 
         {returnRequestsForMe.length > 0 ? (
           <>
@@ -348,14 +347,14 @@ export default function OrdersScreen() {
                 <>
                   <Text style={styles.statusMessage}>Return approved</Text>
                   <Text style={styles.pendingText}>
-                    Arrange refund and return with the seller. {DELIVERY_NOTE}
+                    Arrange the return and any refund directly with the seller.
                   </Text>
                 </>
               ) : null}
               {o.status === "return_rejected" ? (
                 <>
                   <Text style={styles.rejectedText}>Return rejected</Text>
-                  <Text style={styles.pendingText}>{DELIVERY_NOTE}</Text>
+                  <Text style={styles.pendingText}>You can message the seller from the book page.</Text>
                 </>
               ) : null}
             </Pressable>
