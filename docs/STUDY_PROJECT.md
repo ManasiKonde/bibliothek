@@ -29,7 +29,7 @@ A short checklist to understand how Bibliothek is built and where things live.
 
 - **`src/context/BookContext.tsx`** – Central place for books and book-related actions:
   - **State:** `books`, `loading`, `wishlist` (AsyncStorage).
-  - **API:** `fetchBooks`, `addBook`, `deleteBook`, `markAsSold`, `clearAllBooks`, `getReviews`, `addReview`, `createOrder`, `getOrdersForUser`, `requestReturn`, `setOrderReturnStatus`, `toggleWishlist`, `isWishlisted`, `clearWishlist`.
+  - **API:** `fetchBooks`, `addBook`, `deleteBook`, `markAsSold`, `clearAllBooks`, `getReviews`, `addReview`, `getOrdersForUser`, `requestReturn`, `setOrderReturnStatus`, `toggleWishlist`, `isWishlisted`, `clearWishlist`.
 - **`src/types/models.ts`** – Types: `Book`, `BookCondition`, `BookFlag`, `Review`, `Order`, `OrderStatus`, `Seller`.
 - **DB → app:** `mapRowToBook()` turns Supabase rows (e.g. `seller_id`, `seller_name`, `seller_location`) into `Book` with `book.seller: { id, name, location }`.
 
@@ -61,7 +61,7 @@ A short checklist to understand how Bibliothek is built and where things live.
 - **Tables:** `books` (id, title, price, condition, flags, notes, images, seller_*, created_at, sold_at), `reviews`, `orders`. RLS on all.
 - **Storage:** `book-images` bucket; upload path `{user.id}/{filename}`.
 - **Migrations:** `supabase/migrations/001_*.sql` … `006_*.sql` (RLS, columns, reviews, orders, notes).
-- **Edge Functions (Phase 3):** `create-razorpay-order`, `verify-razorpay-payment` (see `docs/PHASE3_PAYMENTS.md`).
+- **Edge Functions:** `send-message-notification`, `send-rental-reminders`. Payments were removed and will be redesigned.
 
 **Study:** Where is RLS defined for `books`? Who can delete a row? (See `001_books_rls_and_storage.sql`.)
 
@@ -83,7 +83,7 @@ A short checklist to understand how Bibliothek is built and where things live.
 
 - **Where is the book list loaded?** – `BookContext.fetchBooks()` in a `useEffect` on mount; also after add/delete/markAsSold.
 - **Where are images uploaded?** – `AddBookScreen` → `uploadImages()` (expo-file-system base64 → Supabase Storage) → URLs go into `book.images`.
-- **Where is the order created?** – Checkout: either Razorpay flow (Edge Functions) or direct `createOrder` + `markAsSold` in BookContext.
+- **Where is the order created?** – Nowhere at the moment. Checkout shows "Coming soon" until the request flow is built.
 - **Where is wishlist stored?** – AsyncStorage key `bibliothek_wishlist`; BookContext reads/writes it.
 - **Where are reviews stored?** – Supabase `reviews` table; BookContext `getReviews` / `addReview`.
 

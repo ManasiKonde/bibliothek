@@ -41,11 +41,6 @@ type BookContextType = {
   toggleWishlist: (bookId: string) => void;
   isWishlisted: (bookId: string) => boolean;
   clearWishlist: () => void;
-  createOrder: (
-    book: Book,
-    buyer: { id: string; name: string | null },
-    delivery?: { address_line: string; city: string; pincode: string; lat?: number; lng?: number }
-  ) => Promise<{ ok: boolean; orderId?: string; error?: string }>;
   getOrdersForUser: (userId: string) => Promise<Order[]>;
   requestReturn: (orderId: string, reason?: string) => Promise<boolean>;
   setOrderReturnStatus: (
@@ -67,20 +62,7 @@ type BookContextType = {
     bookTitle?: string
   ) => Promise<boolean>;
   getRentalsForUser: (userId: string) => Promise<Rental[]>;
-  createRental: (
-    book: Book,
-    buyer: { id: string; name: string | null },
-    startDate: string,
-    dueDate: string,
-    paymentIds?: { rental?: string; deposit?: string }
-  ) => Promise<{ ok: boolean; rentalId?: string; error?: string }>;
   getViolationStatus: (userId: string) => Promise<RentalViolation | null>;
-  requestRentalExtension: (
-    rentalId: string,
-    extraDays: number,
-    extensionFee: number,
-    paymentId?: string
-  ) => Promise<boolean>;
   markRentalReturned: (
     rentalId: string,
     returnDate: string,
@@ -89,7 +71,6 @@ type BookContextType = {
   ) => Promise<boolean>;
   updateRentalStatus: (rentalId: string, status: RentalStatus) => Promise<boolean>;
   refreshRentalOverdueStatus: () => Promise<void>;
-  refundRentalDeposit: (rentalId: string) => Promise<{ ok: boolean; error?: string }>;
   recordRentalViolation: (buyerId: string, type: "warning" | "restrict" | "block") => Promise<boolean>;
   getRentalTransactions: (rentalId: string) => Promise<{ type: string; amount_paise: number; notes: string | null; created_at: string }[]>;
 }
@@ -356,39 +337,6 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     };
   }
 
-  const createOrder = async (
-    book: Book,
-    buyer: { id: string; name: string | null },
-    delivery?: { address_line: string; city: string; pincode: string; phone?: string; lat?: number; lng?: number }
-  ): Promise<{ ok: boolean; orderId?: string; error?: string }> => {
-    const payload: Record<string, unknown> = {
-      buyer_id: buyer.id,
-      buyer_name: buyer.name ?? "Buyer",
-      book_id: book.id,
-      book_title: book.title,
-      seller_id: book.seller.id,
-      status: "confirmed",
-    };
-    if (delivery) {
-      payload.delivery_address = delivery.address_line;
-      payload.delivery_city = delivery.city;
-      payload.delivery_pincode = delivery.pincode;
-      if (delivery.phone != null) payload.delivery_phone = delivery.phone;
-      if (delivery.lat != null) payload.delivery_lat = delivery.lat;
-      if (delivery.lng != null) payload.delivery_lng = delivery.lng;
-    }
-    const { data, error } = await supabase
-      .from("orders")
-      .insert([payload])
-      .select("id")
-      .single();
-    if (error) {
-      console.error("Create order error:", error.message);
-      return { ok: false, error: error.message };
-    }
-    return { ok: true, orderId: data?.id ? String(data.id) : undefined };
-  };
-
   const getOrdersForUser = async (userId: string): Promise<Order[]> => {
     const { data, error } = await supabase
       .from("orders")
@@ -615,11 +563,6 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       return_date: row.return_date != null ? String(row.return_date) : null,
       extended_due_date: row.extended_due_date != null ? String(row.extended_due_date) : null,
       status: (row.status as RentalStatus) ?? "active",
-      rental_payment_id: row.rental_payment_id != null ? String(row.rental_payment_id) : null,
-      deposit_payment_id: row.deposit_payment_id != null ? String(row.deposit_payment_id) : null,
-      deposit_refunded_at: row.deposit_refunded_at != null ? String(row.deposit_refunded_at) : null,
-      extension_payment_id: row.extension_payment_id != null ? String(row.extension_payment_id) : null,
-      penalty_payment_id: row.penalty_payment_id != null ? String(row.penalty_payment_id) : null,
       pre_rental_images: Array.isArray(row.pre_rental_images) ? (row.pre_rental_images as string[]) : null,
       return_images: Array.isArray(row.return_images) ? (row.return_images as string[]) : null,
       extension_used: Boolean(row.extension_used),
@@ -648,46 +591,6 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     return (data ?? []).map((row) => mapRowToRental(row as Record<string, unknown>));
   };
 
-  const createRental = async (
-    book: Book,
-    buyer: { id: string; name: string | null },
-    startDate: string,
-    dueDate: string,
-    paymentIds?: { rental?: string; deposit?: string }
-  ): Promise<{ ok: boolean; rentalId?: string; error?: string }> => {
-    if (book.listing_type !== "rent") return { ok: false, error: "Not a rental listing" };
-    const { data, error } = await supabase
-      .from("rentals")
-      .insert({
-        book_id: book.id,
-        book_title: book.title,
-        seller_id: book.seller.id,
-        buyer_id: buyer.id,
-        buyer_name: buyer.name ?? "Buyer",
-        rental_days: book.rental_days ?? 0,
-        usage_rules: book.usage_rules ?? "",
-        damage_penalty: book.damage_penalty ?? 0,
-        late_penalty_per_day: book.late_penalty_per_day ?? 0,
-        rental_fee: Number(book.price),
-        security_deposit: book.security_deposit ?? 0,
-        due_date: dueDate,
-        start_date: startDate,
-        status: "active",
-        rental_payment_id: paymentIds?.rental ?? null,
-        deposit_payment_id: paymentIds?.deposit ?? null,
-        extension_used: false,
-        pre_rental_images: book.images ?? [],
-        updated_at: new Date().toISOString(),
-      })
-      .select("id")
-      .single();
-    if (error) {
-      console.error("Create rental error:", error.message);
-      return { ok: false, error: error.message };
-    }
-    return { ok: true, rentalId: (data as { id: string })?.id };
-  };
-
   const getViolationStatus = async (userId: string): Promise<RentalViolation | null> => {
     const { data, error } = await supabase
       .from("rental_violations")
@@ -703,41 +606,6 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       blocked: Boolean(row.blocked),
       updated_at: String(row.updated_at ?? ""),
     };
-  };
-
-  const requestRentalExtension = async (
-    rentalId: string,
-    extraDays: number,
-    extensionFee: number,
-    paymentId?: string
-  ): Promise<boolean> => {
-    const { data: rental } = await supabase.from("rentals").select("*").eq("id", rentalId).single();
-    if (!rental || (rental as Record<string, unknown>).extension_used) return false;
-    const due = (rental as Record<string, unknown>).extended_due_date ?? (rental as Record<string, unknown>).due_date;
-    const dueDate = new Date(String(due));
-    dueDate.setDate(dueDate.getDate() + extraDays);
-    const { error } = await supabase
-      .from("rentals")
-      .update({
-        extension_used: true,
-        extension_days: extraDays,
-        extension_fee: extensionFee,
-        extended_due_date: dueDate.toISOString(),
-        extension_payment_id: paymentId ?? null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", rentalId);
-    if (error) return false;
-    if (extensionFee > 0 && paymentId) {
-      await supabase.from("rental_transactions").insert({
-        rental_id: rentalId,
-        type: "extension_fee",
-        amount_paise: Math.round(extensionFee * 100),
-        razorpay_payment_id: paymentId,
-        notes: `Extension ${extraDays} days`,
-      });
-    }
-    return true;
   };
 
   const markRentalReturned = async (
@@ -761,7 +629,7 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
         rental_id: rentalId,
         type: "late_fee",
         amount_paise: -Math.round(options.lateFee * 100),
-        notes: "Deducted from deposit",
+        notes: "To settle directly with the renter",
       });
     }
     if (options?.damageFee != null && options.damageFee > 0) {
@@ -769,18 +637,10 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
         rental_id: rentalId,
         type: "damage_fee",
         amount_paise: -Math.round(options.damageFee * 100),
-        notes: "Deducted from deposit",
+        notes: "To settle directly with the renter",
       });
     }
-    await supabase.functions.invoke("refund-rental-deposit", { body: { rental_id: rentalId } });
     return true;
-  };
-
-  const triggerDepositRefund = async (rentalId: string): Promise<{ ok: boolean; error?: string }> => {
-    const { error } = await supabase.functions.invoke("refund-rental-deposit", {
-      body: { rental_id: rentalId },
-    });
-    return error ? { ok: false, error: error.message } : { ok: true };
   };
 
   const refreshRentalOverdueStatus = async (): Promise<void> => {
@@ -867,7 +727,6 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       toggleWishlist,
       isWishlisted,
       clearWishlist,
-      createOrder,
       getOrdersForUser,
       requestReturn,
       setOrderReturnStatus,
@@ -878,12 +737,9 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       markMessagesAsRead,
       sendMessage,
       getRentalsForUser,
-      createRental,
       getViolationStatus,
-      requestRentalExtension,
       markRentalReturned,
       updateRentalStatus,
-      refundRentalDeposit: triggerDepositRefund,
       refreshRentalOverdueStatus,
       getRentalTransactions,
       recordRentalViolation,

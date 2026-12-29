@@ -96,38 +96,10 @@ High-level flow of the app (auth, tabs, and main user journeys).
 
 ---
 
-## 4. Checkout and order creation
+## 4. Checkout (being rebuilt)
 
-```
-     /checkout/[id]
-            │
-            │  book from books.find(id)
-            │  user from Auth
-            ▼
-     ┌──────────────────┐
-     │ Book not found?  │──Yes──► "Back to Home" → /
-     └────────┬─────────┘
-              │ No
-              ▼
-     ┌──────────────────┐
-     │ Confirm Purchase  │
-     │ (disabled if      │
-     │  !user)            │
-     └────────┬─────────┘
-              │
-              │ On press:
-              │ 1. createOrder(book, user) → Supabase orders
-              │ 2. markAsSold(book.id)      → books.sold_at
-              │ 3. Alert "Order placed"
-              │ 4. router.push("/(tabs)")
-              ▼
-     ┌──────────────────┐
-     │ Footer: "By       │
-     │ confirming you    │
-     │ agree to Terms"   │
-     │ → /terms           │
-     └──────────────────┘
-```
+`/checkout/[id]` and `/rent-checkout/[id]` show the book, a "Coming soon" notice and a
+**Message seller** button. No order, rental or payment is created.
 
 ---
 
@@ -182,7 +154,6 @@ High-level flow of the app (auth, tabs, and main user journeys).
      │ updateLoc   │     │ markAsSold  │     │  (images)  │
      └─────────────┘     │ getReviews  │     └─────────────┘
                         │ addReview   │
-                        │ createOrder │
                         │ getOrders  │
                         │ requestReturn
                         │ setOrderReturnStatus

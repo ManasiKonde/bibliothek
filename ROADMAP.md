@@ -19,7 +19,7 @@
 | **Home** | Done | List from Supabase, search by title, filter (All / Good / Like New), sort by price (low/high), empty state |
 | **Add book** | Done | Title, price, condition, 1–5 images; uploads to Supabase Storage then inserts book with image URLs |
 | **Book detail** | Done | Cover, title, price, condition, “Buy Now” → checkout |
-| **Checkout** | Done | Order summary; Razorpay flow when configured; fallback “Place order (test mode)”;
+| **Checkout** | Being rebuilt | Old Razorpay flow removed; screens show "Coming soon" |
 | **Profile** | Done | Email, listing count, edit name/location, “My Listings”, About, FAQ, Logout, Clear All Books (dev) |
 | **FAQs** | Done | Accordion list |
 | **About** | Done | What is Bibliothek, why it exists, what you care about |
@@ -31,7 +31,7 @@
 
 ### Not built yet
 - **Return flow**: “Request return” on order, status (pending/approved/rejected), seller action
-- **Payment gateway**: Razorpay Edge Functions exist; finish integration (create/verify order, mark book sold, order in DB)
+- **Payments**: old Razorpay code removed; a new, simpler design will be built from scratch
 - **Buyer–seller chat**: no messaging
 - **Rent a book**: future scope only
 
@@ -39,15 +39,14 @@
 
 ## Suggested Next Steps (In Order)
 
-### Next priorities (return flow + payment gateway)
+### Next priorities
 1. **Return flow**  
    - “Request return” on My Orders; store return status on order (e.g. `return_requested`, `return_approved`, `return_rejected`).  
    - Seller can approve/reject in app. (Terms already describe the policy.)
 
-2. **Payment gateway (Razorpay)**  
-   - Edge Functions exist (`create-razorpay-order`, `verify-razorpay-payment`). See `docs/PHASE3_PAYMENTS.md`.  
-   - Ensure checkout: create order in DB on Pay, open Razorpay, on success verify and mark book sold.  
-   - Test with Razorpay test keys; document live keys for production.
+2. **Payments (new design)**
+   - Server looks up the price, Razorpay confirms to the server by signed webhook, then the order is confirmed once per payment.
+   - Purchases only at first; test mode until sellers can be paid out.
 
 ### Later
 3. **Buyer–seller messaging**: e.g. Supabase Realtime or `messages` table and a basic chat screen.
@@ -57,6 +56,6 @@
 
 ## One-Line Summary
 
-You have: auth, home (others’ books + My Listings), add book (with damage flags), book detail (gallery, seller, flags, wishlist, reviews), checkout (Razorpay + test fallback), profile, Terms, FAQ, About, wishlist. **Next: return flow + payment gateway (Razorpay) integration.**
+You have: auth, home (others’ books + My Listings), add book (with damage flags), book detail (gallery, seller, flags, wishlist, reviews), profile, Terms, FAQ, About, wishlist. **Next: buy/rent request flow, then payments.**
 
 If you tell me which step you want to do first (e.g. “fix wishlist” or “add reviews”), I can walk you through it screen-by-screen and code-by-code.

@@ -90,11 +90,6 @@ export interface Rental {
   return_date: string | null;
   extended_due_date: string | null;
   status: RentalStatus;
-  rental_payment_id: string | null;
-  deposit_payment_id: string | null;
-  deposit_refunded_at: string | null;
-  extension_payment_id: string | null;
-  penalty_payment_id: string | null;
   pre_rental_images: string[] | null;
   return_images: string[] | null;
   extension_used: boolean;

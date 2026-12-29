@@ -1,6 +1,6 @@
 # Bibliothek
 
-A React Native (Expo) marketplace app for buying, selling, and renting second-hand books. Users can list books with condition and damage flags, browse and filter listings, message sellers, pay via Razorpay, and manage orders and rentals (including extensions and returns).
+A React Native (Expo) marketplace app for second-hand books. Users can list books for sale or rent with condition and damage flags, browse and filter listings, and message sellers. Buying and renting in the app are being rebuilt.
 
 **Tagline:** *Where the stories travel.*
 
@@ -12,13 +12,10 @@ A React Native (Expo) marketplace app for buying, selling, and renting second-ha
 - **Books** – List books for **sell** or **rent** with title, price, condition, damage flags, notes, images. Edit/delete and mark as sold.
 - **Home** – Browse others’ listings with search, condition filter, and price sort. Unread message count badge.
 - **Wishlist** – Save books locally (AsyncStorage); clear from profile.
-- **Buy flow** – Book detail → Checkout (address, pincode, delivery check) → Razorpay → Order created, book marked sold.
-- **Rent flow** – Book detail → Rent (fee + security deposit) → Razorpay → Rental created. Extend rental (fee), return with photos, late/damage fees, deposit refund.
+- **Buy and rent** – Being rebuilt. Checkout screens show "Coming soon" and let buyers message the seller. No orders, rentals or payments are created.
 - **Orders** – List orders; seller can mark shipped/delivered; buyer can request return (with reason); seller can approve/reject return.
-- **Rentals** – List active/overdue/completed rentals; extension, return, payment history, violation status.
+- **Rentals** – List existing rentals; sellers can mark returns with photos and record late or damage fees, settled directly with the renter.
 - **Messages** – Per-book conversations between buyer and seller; unread count; inbox list.
-- **Payments** – Razorpay for purchase, rental (fee + deposit), and rental extension. Edge Functions create orders and verify payments.
-- **Delivery** – Pincode-based delivery check (configurable list of serviceable pincodes).
 - **Push** – Optional push notification registration (development build; skipped in Expo Go).
 
 ---
@@ -30,7 +27,6 @@ A React Native (Expo) marketplace app for buying, selling, and renting second-ha
 | App | React Native (Expo SDK 54), TypeScript, expo-router |
 | UI | React Navigation (tabs + stack), react-native-safe-area-context, Ionicons, Moti (login/signup) |
 | Backend | Supabase (Auth, Postgres, Edge Functions) |
-| Payments | Razorpay via Supabase Edge Functions |
 | State | React Context (AuthContext, BookContext) |
 | Storage | AsyncStorage (session, wishlist) |
 
@@ -49,11 +45,11 @@ bibliothek/
 │   │   └── profile.tsx
 │   ├── (auth)/             # Login, Signup
 │   ├── book/[id].tsx       # Book detail (buy/rent, wishlist, reviews, message)
-│   ├── checkout/[id].tsx   # Buy checkout + Razorpay
-│   ├── rent-checkout/[id].tsx  # Rent checkout + Razorpay
+│   ├── checkout/[id].tsx   # Buy (coming soon)
+│   ├── rent-checkout/[id].tsx  # Rent (coming soon)
 │   ├── order/[id].tsx      # Order detail (seller/buyer actions)
 │   ├── orders.tsx          # Orders list
-│   ├── rental/[id].tsx     # Rental detail (extend, return, transactions)
+│   ├── rental/[id].tsx     # Rental detail (return, recorded charges)
 │   ├── rentals.tsx         # Rentals list
 │   ├── inbox.tsx           # Conversations list
 │   ├── messages/[bookId].tsx  # Chat for a book
@@ -62,15 +58,14 @@ bibliothek/
 ├── src/
 │   ├── context/
 │   │   ├── AuthContext.tsx   # User, login/signup/logout, profile fields, push
-│   │   └── BookContext.tsx   # Books, wishlist, orders, rentals, messages, payments
+│   │   └── BookContext.tsx   # Books, wishlist, orders, rentals, messages
 │   ├── lib/
 │   │   ├── supabaseClient.ts
-│   │   ├── payment.ts        # Razorpay order/verify (buy, rental, amount)
-│   │   ├── delivery.ts       # Pincode deliverability
-│   │   ├── validation.ts     # Email etc.
-│   │   └── pushNotifications.ts
+│   │   └── validation.ts     # Email etc.
 │   ├── services/
-│   │   └── bookService.ts    # createBook, getAllBooks (used by context)
+│   │   ├── bookService.ts          # Unused; to be cleaned up
+│   │   ├── deliveryService.ts      # Pincode list (currently unused)
+│   │   └── notificationService.ts  # Push registration
 │   ├── screens/
 │   │   └── AddBookScreen.tsx # List/edit book (sell or rent)
 │   └── types/
@@ -80,7 +75,7 @@ bibliothek/
 ├── assets/
 ├── supabase/
 │   ├── migrations/          # SQL migrations (books, orders, rentals, messages, etc.)
-│   ├── functions/           # Edge Functions (create-razorpay-order, verify-razorpay-*)
+│   ├── functions/           # Edge Functions (message notifications, rental reminders)
 │   └── README_BACKEND.md    # Backend setup steps
 ├── app.json
 ├── package.json
@@ -93,9 +88,8 @@ bibliothek/
 
 - Node.js (LTS)
 - npm or yarn
-- Expo Go (for quick dev) or EAS Build for production (Razorpay, push)
+- Expo Go (for quick dev) or a development build (needed for push notifications)
 - Supabase project
-- Razorpay account (test/live keys)
 
 ---
 
@@ -107,11 +101,6 @@ Create a `.env` in the project root (and set the same in EAS/CI for builds):
 EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 ```
-
-Supabase Edge Functions need Razorpay keys (set in Supabase Dashboard → Project Settings → Edge Functions → Secrets):
-
-- `RAZORPAY_KEY_ID`
-- `RAZORPAY_KEY_SECRET`
 
 ---
 
@@ -132,7 +121,7 @@ Supabase Edge Functions need Razorpay keys (set in Supabase Dashboard → Projec
 
    - Create a Supabase project.
    - Run your migrations (tables: `books`, `orders`, `rentals`, `messages`, `reviews`, `push_tokens`, `rental_transactions`, etc. – align with `BookContext` and your schema).
-   - Deploy Edge Functions: `create-razorpay-order`, `verify-razorpay-payment`, `verify-razorpay-rental`, and set the Razorpay secrets.
+   - Deploy Edge Functions: `send-message-notification`, `send-rental-reminders`.
 
 4. **Run**
 
@@ -140,7 +129,7 @@ Supabase Edge Functions need Razorpay keys (set in Supabase Dashboard → Projec
    npx expo start
    ```
 
-   Then open in Expo Go (scan QR) or run a dev build. For payments and push, use a development build (e.g. `npx eas build --profile development`).
+   Then open in Expo Go (scan QR) or run a development build. Push notifications need a development build (e.g. `npx eas build --profile development`).
 
 ---
 
@@ -196,23 +185,19 @@ You need the [Supabase CLI](https://supabase.com/docs/guides/cli) and a local Su
 
 2. **Link project (optional):** From the repo root, `supabase link --project-ref YOUR_REF` so local commands use your hosted DB and secrets.
 
-3. **Secrets:** Set Razorpay keys for local or remote:
-   - Remote: Supabase Dashboard → Project Settings → Edge Functions → Secrets: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`.
-   - Local: `supabase secrets set RAZORPAY_KEY_ID=... RAZORPAY_KEY_SECRET=...` (when using local functions).
-
-4. **Serve functions:**
+3. **Serve functions:**
    ```bash
    supabase functions serve
    ```
-   By default this serves all functions in `supabase/functions/` (e.g. `create-razorpay-order`, `verify-razorpay-payment`, `verify-razorpay-rental`) and reads env from `.env` or Supabase secrets. Use `--env-file .env.local` to pass a local env file.
+   By default this serves all functions in `supabase/functions/`. Use `--env-file .env.local` to pass a local env file.
 
-5. **Invoke from app:** Point the app at your local functions by setting `EXPO_PUBLIC_SUPABASE_URL` to your **hosted** project URL (recommended). Edge Function requests from the app go to the hosted project; for local-only testing you’d use a tunnel (e.g. `ngrok`) and override the functions URL if your client supports it. In practice, deploy functions to the hosted project and set secrets there; use `supabase functions serve` to develop and test new function code before deploying with `supabase functions deploy`.
+4. **Invoke from app:** Point the app at your local functions by setting `EXPO_PUBLIC_SUPABASE_URL` to your **hosted** project URL (recommended). Edge Function requests from the app go to the hosted project; for local-only testing you’d use a tunnel (e.g. `ngrok`) and override the functions URL if your client supports it. In practice, deploy functions to the hosted project; use `supabase functions serve` to develop and test new function code before deploying with `supabase functions deploy`.
 
 ---
 
 ## Delivery (Pincodes)
 
-Delivery is gated by a fixed list of 6-digit Indian pincodes in `src/lib/delivery.ts` (`DELIVERABLE_PINCODES`). Checkout shows “We are not delivering at this location yet” for other pincodes. Replace this with a Supabase table or API when you have a real delivery matrix.
+`src/services/deliveryService.ts` holds a sample list of 6-digit Indian pincodes (`DELIVERABLE_PINCODES`). Nothing uses it while checkout is being rebuilt.
 
 ---
 
@@ -232,7 +217,6 @@ Delivery is gated by a fixed list of 6-digit Indian pincodes in `src/lib/deliver
 
 - **EAS Build:** Use `eas.json` and `npx eas build --platform android` (or ios). Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` as EAS Secrets or in `eas.json` env.
 - **App config:** In `app.json`, set a proper `android.package` (e.g. `com.yourname.bibliothek`) for Play Store; `scheme` is already set for linking.
-- **Razorpay:** Use live keys and correct Edge Function secrets in production.
 - **Push:** Configure FCM (Android) / APNs (iOS) and Expo push credentials for production notifications.
 
 ---

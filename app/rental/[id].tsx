@@ -15,7 +15,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { createRazorpayOrderAmount, priceToPaise } from "@/src/services/paymentService";
 import { supabase } from "@/src/lib/supabaseClient";
 
 function formatDate(iso: string): string {
@@ -45,7 +44,6 @@ export default function RentalDetailScreen() {
   const {
     getRentalsForUser,
     getRentalTransactions,
-    requestRentalExtension,
     markRentalReturned,
     recordRentalViolation,
   } = useBooks();
@@ -109,66 +107,6 @@ export default function RentalDetailScreen() {
 
   const isBuyer = rental.buyer_id === user.id;
   const dueDate = rental.extended_due_date ?? rental.due_date;
-  const canExtend = isBuyer && rental.status === "active" && !rental.extension_used;
-  const EXTENSION_DAYS = 7;
-  const EXTENSION_FEE = 50;
-
-  const handleExtend = () => {
-    if (EXTENSION_FEE > 0) {
-      createRazorpayOrderAmount(priceToPaise(EXTENSION_FEE), `ext_${rental.id}_${Date.now()}`).then(async (orderRes) => {
-        if (!orderRes.ok) {
-          Alert.alert("Error", orderRes.error ?? "Could not start payment.");
-          return;
-        }
-        let RazorpayCheckout = null;
-        try {
-          RazorpayCheckout = (await import("react-native-razorpay")).default;
-        } catch {
-          RazorpayCheckout = null;
-        }
-        if (!RazorpayCheckout) {
-          Alert.alert("Payment unavailable", "Razorpay not available in this build.");
-          return;
-        }
-        const { orderId, keyId, amount, currency } = orderRes.data;
-        RazorpayCheckout.open({
-          order_id: orderId,
-          key: keyId,
-          amount: String(amount),
-          currency,
-          name: "Bibliothek",
-          description: `Extension ${EXTENSION_DAYS} days`,
-        })
-          .then(async (data: { razorpay_payment_id: string }) => {
-            const ok = await requestRentalExtension(
-              rental.id,
-              EXTENSION_DAYS,
-              EXTENSION_FEE,
-              data.razorpay_payment_id
-            );
-            if (ok) {
-              load();
-              Alert.alert("Extended", `Rental extended by ${EXTENSION_DAYS} days. Fee: Rs ${EXTENSION_FEE}.`);
-            } else {
-              Alert.alert("Error", "Could not extend or extension already used.");
-            }
-          })
-          .catch((err: { code?: number }) => {
-            if (err?.code !== 2) Alert.alert("Payment failed", "Payment was cancelled or failed.");
-          });
-      });
-    } else {
-      requestRentalExtension(rental.id, EXTENSION_DAYS, 0).then((ok) => {
-        if (ok) {
-          load();
-          Alert.alert("Extended", `Rental extended by ${EXTENSION_DAYS} days.`);
-        } else {
-          Alert.alert("Error", "Could not extend or extension already used.");
-        }
-      });
-    }
-  };
-
   const pickReturnImages = async (): Promise<string[]> => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) return [];
@@ -232,7 +170,7 @@ export default function RentalDetailScreen() {
     if (lateFee > 0) {
       Alert.alert(
         "Late return",
-        `Returned ${daysLate} day(s) late. Late fee: Rs ${lateFee} will be deducted from deposit.`,
+        `Returned ${daysLate} day(s) late. Late fee: Rs ${lateFee}. Settle it directly with the renter.`,
         [
           { text: "Cancel", style: "cancel" },
           {
@@ -247,12 +185,12 @@ export default function RentalDetailScreen() {
       );
     } else {
       Alert.alert(
-        "Deduct damage?",
-        "Deduct damage penalty (Rs " + rental.damage_penalty + ") from deposit?",
+        "Charge for damage?",
+        "Record the damage penalty (Rs " + rental.damage_penalty + ")? Settle it directly with the renter.",
         [
           { text: "No damage", onPress: () => doMarkReturned(returnDate, returnImageUrls, { lateFeeCharged: 0, damageFeeCharged: 0 }) },
           {
-            text: "Yes, deduct Rs " + rental.damage_penalty,
+            text: "Yes, record Rs " + rental.damage_penalty,
             onPress: () =>
               doMarkReturned(returnDate, returnImageUrls, {
                 lateFeeCharged: 0,
@@ -275,7 +213,7 @@ export default function RentalDetailScreen() {
     });
     if (ok) {
       load();
-      Alert.alert("Returned", "Rental complete. Deposit (minus any deductions) will be refunded.");
+      Alert.alert("Returned", "Rental complete. Please return any deposit, minus agreed charges, directly to the renter.");
     } else {
       Alert.alert("Error", "Could not update.");
     }
@@ -319,18 +257,18 @@ export default function RentalDetailScreen() {
           {rental.extension_fee != null && rental.extension_fee > 0 ? (
             <Text style={styles.row}>Extension fee: Rs {rental.extension_fee}</Text>
           ) : null}
-          <Text style={styles.row}>Security deposit: Rs {rental.security_deposit} {rental.deposit_refunded_at ? "(refunded)" : ""}</Text>
+          <Text style={styles.row}>Security deposit: Rs {rental.security_deposit}</Text>
           {rental.late_fee_charged > 0 ? (
-            <Text style={styles.row}>Late fee deducted: Rs {rental.late_fee_charged}</Text>
+            <Text style={styles.row}>Late fee: Rs {rental.late_fee_charged}</Text>
           ) : null}
           {rental.damage_fee_charged > 0 ? (
-            <Text style={styles.row}>Damage fee deducted: Rs {rental.damage_fee_charged}</Text>
+            <Text style={styles.row}>Damage fee: Rs {rental.damage_fee_charged}</Text>
           ) : null}
         </View>
 
         {transactions.length > 0 ? (
           <View style={styles.block}>
-            <Text style={styles.blockTitle}>Payment history</Text>
+            <Text style={styles.blockTitle}>Recorded charges</Text>
             {transactions.map((tx, i) => (
               <View key={i} style={styles.txRow}>
                 <Text style={styles.txType}>{tx.type.replace(/_/g, " ")}</Text>
@@ -338,14 +276,6 @@ export default function RentalDetailScreen() {
               </View>
             ))}
           </View>
-        ) : null}
-
-        {canExtend ? (
-          <Pressable style={styles.primaryBtn} onPress={handleExtend}>
-            <Text style={styles.primaryBtnText}>
-              Extend rental (once){EXTENSION_FEE > 0 ? ` – Rs ${EXTENSION_FEE}` : ""}
-            </Text>
-          </Pressable>
         ) : null}
 
         {!isBuyer && (rental.status === "active" || rental.status === "overdue") && !rental.return_date ? (
