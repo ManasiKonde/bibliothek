@@ -1,7 +1,9 @@
+import { Text } from "@/components/text";
+import { colors } from "@/src/theme";
 import { useBooks } from "@/src/context/BookContext";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 
 type Item = {
   id: string;
@@ -170,18 +172,18 @@ export function RequestActions({ kind, item, userId, onChanged }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: "white", borderRadius: 14, padding: 14, marginTop: 10, gap: 4 },
-  label: { fontSize: 12, color: "#666" },
-  value: { fontSize: 15, fontWeight: "700", color: "#0F3D3E" },
-  hint: { fontSize: 14, lineHeight: 20, color: "#444", marginTop: 12 },
+  card: { backgroundColor: colors.surface, borderRadius: 14, padding: 14, marginTop: 10, gap: 4 },
+  label: { fontSize: 12, color: colors.muted },
+  value: { fontSize: 15, fontWeight: "600", color: colors.teal },
+  hint: { fontSize: 14, lineHeight: 20, color: colors.text, marginTop: 12 },
   row: { flexDirection: "row", gap: 10 },
   flex: { flex: 1 },
-  btn: { marginTop: 12, backgroundColor: "#0F3D3E", paddingVertical: 13, borderRadius: 14, alignItems: "center" },
-  btnText: { color: "white", fontWeight: "900", fontSize: 15 },
-  grey: { backgroundColor: "#6b7280" },
-  light: { backgroundColor: "#E5E7EB" },
-  lightText: { color: "#0F3D3E", fontWeight: "800", fontSize: 15 },
+  btn: { marginTop: 12, backgroundColor: colors.teal, paddingVertical: 13, borderRadius: 14, alignItems: "center" },
+  btnText: { color: "white", fontWeight: "700", fontSize: 15 },
+  grey: { backgroundColor: colors.muted },
+  light: { backgroundColor: colors.sand },
+  lightText: { color: colors.teal, fontWeight: "600", fontSize: 15 },
   cancel: { paddingVertical: 14, alignItems: "center" },
-  cancelText: { color: "#991b1b", fontWeight: "800" },
+  cancelText: { color: colors.danger, fontWeight: "600" },
   disabled: { opacity: 0.6 },
 });

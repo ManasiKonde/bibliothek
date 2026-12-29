@@ -1,17 +1,11 @@
+import { Text, TextInput } from "@/components/text";
+import { colors, fontFiles } from "@/src/theme";
 import { ScreenHeader } from "@/components/screen-header";
 import { useAuth } from "@/src/context/AuthContext";
 import { isValidEmail, passwordProblem } from "@/src/lib/validation";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-} from "react-native";
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 /** Reset a forgotten password with the code from the reset email. */
@@ -77,7 +71,7 @@ export default function ForgotPassword() {
               <TextInput
                 style={styles.input}
                 placeholder="Code from the email"
-                placeholderTextColor="#6b7280"
+                placeholderTextColor={colors.muted}
                 value={code}
                 onChangeText={(t) => setCode(t.replace(/[^0-9]/g, "").slice(0, 10))}
                 keyboardType="number-pad"
@@ -86,7 +80,7 @@ export default function ForgotPassword() {
               <TextInput
                 style={styles.input}
                 placeholder="New password"
-                placeholderTextColor="#6b7280"
+                placeholderTextColor={colors.muted}
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry
@@ -99,7 +93,7 @@ export default function ForgotPassword() {
             <TextInput
               style={styles.input}
               placeholder="Email"
-              placeholderTextColor="#6b7280"
+              placeholderTextColor={colors.muted}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -131,21 +125,21 @@ export default function ForgotPassword() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   container: { padding: 20, gap: 12 },
-  text: { fontSize: 15, lineHeight: 22, color: "#444" },
-  hint: { fontSize: 13, color: "#555" },
-  error: { color: "#b91c1c", fontWeight: "700" },
+  text: { fontSize: 15, lineHeight: 22, color: colors.text },
+  hint: { fontSize: 13, color: colors.muted },
+  error: { color: colors.danger, fontWeight: "600" },
   input: {
-    backgroundColor: "white",
-    color: "#111",
+    backgroundColor: colors.surface,
+    color: colors.text,
     padding: 12,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.line,
   },
-  button: { backgroundColor: "#0F3D3E", padding: 14, borderRadius: 12, alignItems: "center" },
+  button: { backgroundColor: colors.teal, padding: 14, borderRadius: 12, alignItems: "center" },
   disabled: { opacity: 0.5 },
-  buttonText: { color: "white", fontWeight: "900" },
-  link: { color: "#0F3D3E", fontWeight: "900", textAlign: "center", padding: 8 },
+  buttonText: { color: "white", fontWeight: "700" },
+  link: { color: colors.teal, fontFamily: fontFiles.sansSemiBold, textAlign: "center", padding: 8 },
 });

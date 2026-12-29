@@ -1,3 +1,5 @@
+import { Text, TextInput } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Message } from "@/src/types/models";
@@ -5,16 +7,7 @@ import { ScreenHeader } from "@/components/screen-header";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useRef, useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const REFRESH_MS = 5000;
@@ -174,7 +167,7 @@ export default function MessagesScreen() {
           <TextInput
             style={styles.input}
             placeholder="Type a message…"
-            placeholderTextColor="#888"
+            placeholderTextColor={colors.muted}
             value={text}
             onChangeText={setText}
             multiline
@@ -199,23 +192,23 @@ export default function MessagesScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
   },
-  title: { fontSize: 22, fontWeight: "900", color: "#0F3D3E", marginBottom: 8 },
-  muted: { color: "#666", textAlign: "center" },
+  title: { fontFamily: fonts.serif, fontSize: 22, fontWeight: "700", color: colors.teal, marginBottom: 8 },
+  muted: { color: colors.muted, textAlign: "center" },
   backBtn: {
     marginTop: 16,
-    backgroundColor: "#2E5E4E",
+    backgroundColor: colors.green,
     paddingVertical: 10,
     paddingHorizontal: 18,
     borderRadius: 12,
   },
-  backBtnText: { color: "white", fontWeight: "800" },
+  backBtnText: { color: "white", fontWeight: "600" },
 
   scroll: { flex: 1 },
   messagesContainer: {
@@ -235,11 +228,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   bubbleMe: {
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     borderBottomRightRadius: 4,
   },
   bubbleOther: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderBottomLeftRadius: 4,
   },
   bubbleText: { color: "#111827", fontSize: 15, lineHeight: 21 },
@@ -251,26 +244,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderTopWidth: 1,
-    borderTopColor: "#e5e0d8",
-    backgroundColor: "#F5F1E8",
+    borderTopColor: colors.line,
+    backgroundColor: colors.background,
     gap: 8,
   },
   input: {
     flex: 1,
     maxHeight: 96,
     minHeight: 40,
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 15,
-    color: "#111",
+    color: colors.text,
   },
   sendBtn: {
     width: 40,
     height: 40,
     borderRadius: 999,
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     alignItems: "center",
     justifyContent: "center",
   },

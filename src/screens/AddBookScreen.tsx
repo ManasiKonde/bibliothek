@@ -1,3 +1,6 @@
+import { Text, TextInput } from "@/components/text";
+import { Ionicons } from "@expo/vector-icons";
+import { colors, fonts } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Book, BookCondition, BookFlag, ListingType } from "@/src/types/models";
@@ -12,8 +15,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -258,7 +259,7 @@ export default function AddBookScreen() {
         </View>
 
         <TextInput
-          placeholderTextColor="#6b7280"
+          placeholderTextColor={colors.muted}
           placeholder="Book Title *"
           value={title}
           maxLength={200}
@@ -267,7 +268,7 @@ export default function AddBookScreen() {
         />
 
         <TextInput
-          placeholderTextColor="#6b7280"
+          placeholderTextColor={colors.muted}
           placeholder={listingType === "sell" ? "Price (numbers only) *" : "Rental fee (numbers only) *"}
           value={price}
           onChangeText={(txt) => setPrice(txt.replace(/[^0-9]/g, ""))}
@@ -279,7 +280,7 @@ export default function AddBookScreen() {
           <>
             <Text style={styles.label}>Rental period (days) *</Text>
             <TextInput
-              placeholderTextColor="#6b7280"
+              placeholderTextColor={colors.muted}
               placeholder="e.g. 10"
               value={rentalDays}
               onChangeText={(t) => setRentalDays(t.replace(/[^0-9]/g, ""))}
@@ -289,7 +290,7 @@ export default function AddBookScreen() {
             <Text style={styles.label}>Usage rules *</Text>
             <Text style={styles.hint}>How the book must be handled (no writing, no food, etc.)</Text>
             <TextInput
-              placeholderTextColor="#6b7280"
+              placeholderTextColor={colors.muted}
               placeholder="e.g. No highlighting, return in same condition"
               value={usageRules}
               onChangeText={setUsageRules}
@@ -301,7 +302,7 @@ export default function AddBookScreen() {
             <Text style={styles.label}>Minor damage penalty (₹) *</Text>
             <Text style={styles.hint}>Charged for minor damage (e.g. highlights, wear)</Text>
             <TextInput
-              placeholderTextColor="#6b7280"
+              placeholderTextColor={colors.muted}
               placeholder="e.g. 50"
               value={damagePenalty}
               onChangeText={(t) => setDamagePenalty(t.replace(/[^0-9]/g, ""))}
@@ -311,7 +312,7 @@ export default function AddBookScreen() {
             <Text style={styles.label}>Major damage penalty (₹) optional</Text>
             <Text style={styles.hint}>Significant damage; total loss = full book value (rental price)</Text>
             <TextInput
-              placeholderTextColor="#6b7280"
+              placeholderTextColor={colors.muted}
               placeholder="e.g. 200 or leave blank"
               value={majorDamagePenalty}
               onChangeText={(t) => setMajorDamagePenalty(t.replace(/[^0-9]/g, ""))}
@@ -320,7 +321,7 @@ export default function AddBookScreen() {
             />
             <Text style={styles.label}>Late return penalty (₹ per day) *</Text>
             <TextInput
-              placeholderTextColor="#6b7280"
+              placeholderTextColor={colors.muted}
               placeholder="Per-day fine after due date"
               value={latePenaltyPerDay}
               onChangeText={(t) => setLatePenaltyPerDay(t.replace(/[^0-9]/g, ""))}
@@ -340,7 +341,7 @@ export default function AddBookScreen() {
               </Pressable>
             )}
             <TextInput
-              placeholderTextColor="#6b7280"
+              placeholderTextColor={colors.muted}
               placeholder="Refundable deposit amount"
               value={securityDeposit}
               onChangeText={(t) => setSecurityDeposit(t.replace(/[^0-9]/g, ""))}
@@ -356,12 +357,12 @@ export default function AddBookScreen() {
             selectedValue={condition}
             onValueChange={(v) => setCondition((v as BookCondition) || "Good")}
             style={styles.picker}
-            dropdownIconColor="#0F3D3E"
+            dropdownIconColor={colors.teal}
             mode="dropdown"
             itemStyle={Platform.OS === "ios" ? styles.pickerItemStyle : undefined}
           >
             {BOOK_CONDITIONS.map((c) => (
-              <Picker.Item key={c} label={c} value={c} color="#0F3D3E" />
+              <Picker.Item key={c} label={c} value={c} color={colors.teal} />
             ))}
           </Picker>
         </View>
@@ -402,7 +403,7 @@ export default function AddBookScreen() {
           Condition details, edition info, or anything else buyers should know
         </Text>
         <TextInput
-          placeholderTextColor="#6b7280"
+          placeholderTextColor={colors.muted}
           placeholder="e.g. Slight crease on spine, signed on first page"
           value={notes}
           onChangeText={setNotes}
@@ -415,8 +416,9 @@ export default function AddBookScreen() {
         <View style={styles.conditionSpacer} />
 
         <Pressable style={styles.imageButton} onPress={pickImages}>
+          <Ionicons name="images-outline" size={24} color={colors.teal} />
           <Text style={styles.imageButtonText}>
-            Upload Images ({imageCountText})
+            Add photos ({imageCountText})
           </Text>
         </Pressable>
 
@@ -455,14 +457,15 @@ export default function AddBookScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
-  container: { padding: 20, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
+  container: { padding: 20, backgroundColor: colors.background },
   containerKeyboard: { paddingBottom: 24 },
   heading: {
+    fontFamily: fonts.serif,
     fontSize: 22,
-    fontWeight: "900",
+    fontWeight: "700",
     marginBottom: 16,
-    color: "#0F3D3E",
+    color: colors.teal,
   },
   listingTypeRow: {
     flexDirection: "row",
@@ -473,37 +476,37 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 12,
     borderRadius: 10,
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     borderWidth: 2,
-    borderColor: "#ddd",
+    borderColor: colors.line,
     alignItems: "center",
   },
   listingTypeBtnActive: {
-    borderColor: "#0F3D3E",
-    backgroundColor: "#E8F0EF",
+    borderColor: colors.teal,
+    backgroundColor: colors.tealSoft,
   },
   listingTypeText: {
     fontSize: 16,
-    fontWeight: "700",
-    color: "#666",
+    fontWeight: "600",
+    color: colors.muted,
   },
   listingTypeTextActive: {
-    color: "#0F3D3E",
+    color: colors.teal,
   },
   input: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     padding: 12,
     borderRadius: 10,
     marginBottom: 12,
   },
   label: {
     fontSize: 14,
-    fontWeight: "700",
-    color: "#0F3D3E",
+    fontWeight: "600",
+    color: colors.teal,
     marginBottom: 6,
   },
   pickerWrap: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 10,
     marginBottom: 4,
     overflow: "hidden",
@@ -511,22 +514,22 @@ const styles = StyleSheet.create({
   },
   picker: {
     height: 56,
-    color: "#0F3D3E",
+    color: colors.teal,
     fontSize: 16,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   pickerItemStyle: {
     fontSize: 17,
-    color: "#0F3D3E",
-    fontWeight: "600",
+    color: colors.teal,
+    fontWeight: "500",
   },
   hint: {
     fontSize: 12,
-    color: "#666",
+    color: colors.muted,
     marginBottom: 10,
   },
   suggestedBtn: {
-    backgroundColor: "#E8F0EF",
+    backgroundColor: colors.tealSoft,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 8,
@@ -535,11 +538,11 @@ const styles = StyleSheet.create({
   },
   suggestedBtnText: {
     fontSize: 13,
-    fontWeight: "700",
-    color: "#0F3D3E",
+    fontWeight: "600",
+    color: colors.teal,
   },
   notesInput: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     padding: 12,
     borderRadius: 10,
     marginBottom: 12,
@@ -556,18 +559,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: colors.line,
   },
   flagChipSelected: {
-    backgroundColor: "#0F3D3E",
-    borderColor: "#0F3D3E",
+    backgroundColor: colors.teal,
+    borderColor: colors.teal,
   },
   flagChipText: {
     fontSize: 13,
-    fontWeight: "700",
-    color: "#333",
+    fontWeight: "600",
+    color: colors.text,
   },
   flagChipTextSelected: {
     color: "white",
@@ -576,13 +579,16 @@ const styles = StyleSheet.create({
     height: 20,
   },
   imageButton: {
-    backgroundColor: "#0F3D3E",
-    padding: 12,
-    borderRadius: 10,
     alignItems: "center",
-    marginBottom: 12,
+    gap: 6,
+    paddingVertical: 20,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    borderColor: colors.teal,
+    backgroundColor: colors.tealSoft,
   },
-  imageButtonText: { color: "white", fontWeight: "900" },
+  imageButtonText: { color: colors.teal, fontWeight: "600" },
   imageContainer: { flexDirection: "row", flexWrap: "wrap", marginBottom: 12 },
   previewWrap: { marginRight: 10, marginBottom: 10, position: "relative" },
   previewImage: { width: 100, height: 100, borderRadius: 10 },
@@ -599,15 +605,15 @@ const styles = StyleSheet.create({
     color: "white",
     fontSize: 10,
     textAlign: "center",
-    fontWeight: "800",
+    fontWeight: "600",
   },
   submitBtn: {
-    backgroundColor: "#2E5E4E",
+    backgroundColor: colors.teal,
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",
     marginTop: 6,
   },
   submitBtnDisabled: { opacity: 0.6 },
-  submitText: { color: "white", fontWeight: "900", fontSize: 16 },
+  submitText: { color: "white", fontWeight: "700", fontSize: 16 },
 });

@@ -1,18 +1,12 @@
+import { Text, TextInput } from "@/components/text";
+import { colors, fontFiles, fonts } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 import { isValidEmail } from "@/src/lib/validation";
 import { Ionicons } from "@expo/vector-icons";
 import { Link, useRouter } from "expo-router";
 import { MotiView } from "moti";
 import React, { useMemo, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 export default function Login() {
   const { login } = useAuth();
@@ -86,7 +80,7 @@ export default function Login() {
         {/* Email */}
         <TextInput
           placeholder="Email"
-          placeholderTextColor="#6b7280"
+          placeholderTextColor={colors.muted}
           style={[
             styles.input,
             shownErrors.email ? styles.inputBad : styles.inputGood,
@@ -111,7 +105,7 @@ export default function Login() {
         >
           <TextInput
             placeholder="Password"
-          placeholderTextColor="#6b7280"
+          placeholderTextColor={colors.muted}
             style={styles.passwordInput}
             value={password}
             onChangeText={setPassword}
@@ -129,7 +123,7 @@ export default function Login() {
             <Ionicons
               name={secure ? "eye-off-outline" : "eye-outline"}
               size={22}
-              color="#555"
+              color={colors.muted}
             />
           </Pressable>
         </View>
@@ -164,27 +158,28 @@ export default function Login() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   container: {
     flexGrow: 1,
     padding: 20,
     justifyContent: "center",
-    backgroundColor: "#F5F1E8",
+    backgroundColor: colors.background,
   },
   title: {
-    fontSize: 24,
-    fontWeight: "900",
+    fontFamily: fonts.serif,
+    fontSize: 30,
+    fontWeight: "700",
     marginBottom: 6,
-    color: "#0F3D3E",
+    color: colors.teal,
   },
   subtitle: {
-    color: "#2E5E4E",
+    color: colors.green,
     marginBottom: 16,
-    fontWeight: "600",
+    fontWeight: "500",
   },
 
   input: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     padding: 12,
     borderRadius: 10,
     marginTop: 10,
@@ -193,7 +188,7 @@ const styles = StyleSheet.create({
   passwordWrapper: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 10,
     paddingHorizontal: 12,
     marginTop: 10,
@@ -205,21 +200,21 @@ const styles = StyleSheet.create({
 
   inputBad: {
     borderWidth: 1,
-    borderColor: "#b91c1c",
+    borderColor: colors.danger,
   },
   inputGood: {
     borderWidth: 1,
-    borderColor: "#eee",
+    borderColor: colors.sand,
   },
 
   hintBad: {
-    color: "#b91c1c",
-    fontWeight: "700",
+    color: colors.danger,
+    fontWeight: "600",
     marginTop: 6,
   },
 
   button: {
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     padding: 14,
     borderRadius: 12,
     alignItems: "center",
@@ -230,25 +225,25 @@ const styles = StyleSheet.create({
   },
   buttonText: {
     color: "white",
-    fontWeight: "900",
+    fontWeight: "700",
   },
 
   small: {
     marginTop: 14,
-    color: "#444",
+    color: colors.text,
   },
 
-  link: { color: "#0F3D3E", fontWeight: "900", textDecorationLine: "underline" },
+  link: { color: colors.teal, fontFamily: fontFiles.sansSemiBold, textDecorationLine: "underline" },
   errorBox: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#b91c1c",
+    borderColor: colors.danger,
     marginBottom: 6,
   },
   errorText: {
-    color: "#b91c1c",
-    fontWeight: "900",
+    color: colors.danger,
+    fontWeight: "700",
   },
 });

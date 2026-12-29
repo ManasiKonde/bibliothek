@@ -1,20 +1,15 @@
+import { Text } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
+import { BookCard, bookRowStyle } from "@/components/book-card";
 import { useBooks } from "@/src/context/BookContext";
 import { useRouter } from "expo-router";
 import React, { useMemo } from "react";
-import {
-  Alert,
-  FlatList,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function WishlistScreen() {
   const router = useRouter();
-  const { books, wishlist, clearWishlist } = useBooks();
+  const { books, wishlist, clearWishlist, toggleWishlist } = useBooks();
 
   const savedBooks = useMemo(() => {
     // Keep the wishlist order (newest saved first) by mapping wishlist ids -> books
@@ -71,36 +66,9 @@ export default function WishlistScreen() {
               </Pressable>
             </View>
           }
-          renderItem={({ item }) => {
-            const cover = item.images?.[0];
-            const title = item.title != null ? String(item.title) : "";
-            const condition = item.condition != null ? String(item.condition) : "Condition";
-            const price = item.price != null ? String(item.price) : "";
-            return (
-              <Pressable
-                style={styles.card}
-                onPress={() => router.push(`/book/${item.id}`)}
-              >
-                {cover && typeof cover === "string" ? (
-                  <Image source={{ uri: cover }} style={styles.cover} />
-                ) : (
-                  <View style={styles.coverFallback}>
-                    <Text style={styles.coverFallbackText}>No cover</Text>
-                  </View>
-                )}
-
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.bookTitle} numberOfLines={2}>
-                    {title}
-                  </Text>
-                  <Text style={styles.muted} numberOfLines={1}>
-                    {condition} • ₹ {price}
-                    {item.sold ? " • Sold" : item.rented ? " • Rented out" : item.listing_type === "rent" ? " • For rent" : ""}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          }}
+          numColumns={2}
+          columnWrapperStyle={bookRowStyle}
+          renderItem={({ item }) => <BookCard book={item} saved onToggleSaved={() => toggleWishlist(item.id)} />}
         />
       </View>
     </SafeAreaView>
@@ -108,7 +76,7 @@ export default function WishlistScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   container: { flex: 1, paddingHorizontal: 20, paddingTop: 10 },
 
   headerRow: {
@@ -118,54 +86,29 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
 
-  title: { fontSize: 28, fontWeight: "900", color: "#0F3D3E" },
-  subtitle: { marginTop: 4, color: "#2E5E4E" },
+  title: { fontFamily: fonts.serif, fontSize: 28, fontWeight: "700", color: colors.teal },
+  subtitle: { marginTop: 4, color: colors.green },
 
   clearBtn: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     borderRadius: 12,
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: "#eee",
+    borderColor: colors.sand,
   },
-  clearText: { fontWeight: "900", color: "#b91c1c" },
-
-  card: {
-    backgroundColor: "white",
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 12,
-    elevation: 3,
-    flexDirection: "row",
-    gap: 12,
-    alignItems: "center",
-  },
-
-  cover: { width: 60, height: 60, borderRadius: 14, resizeMode: "cover" },
-  coverFallback: {
-    width: 60,
-    height: 60,
-    borderRadius: 14,
-    backgroundColor: "#eee",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  coverFallbackText: { fontSize: 11, fontWeight: "800", color: "#666" },
-
-  bookTitle: { fontSize: 14, fontWeight: "900", color: "#0F3D3E" },
-  muted: { color: "#666", marginTop: 4 },
+  clearText: { fontWeight: "700", color: colors.danger },
 
   emptyWrap: { marginTop: 60, alignItems: "center", paddingHorizontal: 20 },
-  emptyTitle: { fontSize: 18, fontWeight: "900", color: "#0F3D3E" },
-  emptyText: { marginTop: 8, textAlign: "center", color: "#555" },
+  emptyTitle: { fontFamily: fonts.serif, fontSize: 18, fontWeight: "700", color: colors.teal },
+  emptyText: { marginTop: 8, textAlign: "center", color: colors.muted },
 
   primaryBtn: {
     marginTop: 14,
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 14,
   },
-  primaryText: { color: "white", fontWeight: "900" },
+  primaryText: { color: "white", fontWeight: "700" },
 });

@@ -1,17 +1,10 @@
+import { Text } from "@/components/text";
+import { colors } from "@/src/theme";
 import { useAppFlow } from "@/src/context/AppFlowContext";
 import { useAuth } from "@/src/context/AuthContext";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import {
-  Animated,
-  Dimensions,
-  FlatList,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Animated, Dimensions, FlatList, Image, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const { width } = Dimensions.get("window");
@@ -23,7 +16,7 @@ const SLIDES = [
     title: "Discover Your Next\nFavourite Book",
     subtitle:
       "Browse books listed by other readers, with real photos and honest condition notes.",
-    accent: "#0F3D3E",
+    accent: colors.teal,
   },
   {
     key: "2",
@@ -31,7 +24,7 @@ const SLIDES = [
     title: "Buy, Sell &\nRent with Ease",
     subtitle:
       "List your books in minutes, for sale or for rent. Message the seller to arrange the rest.",
-    accent: "#2E5E4E",
+    accent: colors.green,
   },
   {
     key: "3",
@@ -39,7 +32,7 @@ const SLIDES = [
     title: "Join a Community\nof Book Lovers",
     subtitle:
       "Chat with sellers, share reviews, and give good books a second life.",
-    accent: "#0F3D3E",
+    accent: colors.teal,
   },
 ];
 
@@ -205,7 +198,7 @@ export default function OnboardingScreen() {
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F5F1E8",
+    backgroundColor: colors.background,
   },
   skipRow: {
     flexDirection: "row",
@@ -221,8 +214,8 @@ const styles = StyleSheet.create({
   },
   skipText: {
     fontSize: 15,
-    fontWeight: "600",
-    color: "#6B8B8C",
+    fontWeight: "500",
+    color: colors.muted,
   },
 
   slide: {
@@ -236,16 +229,16 @@ const styles = StyleSheet.create({
     width: width * 0.78,
     height: width * 0.78,
     borderRadius: 32,
-    backgroundColor: "#E8EDE8",
+    backgroundColor: colors.tealSoft,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 36,
     overflow: "hidden",
-    shadowColor: "#0F3D3E",
+    shadowColor: colors.teal,
     shadowOpacity: 0.12,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+    elevation: 1,
   },
   image: {
     width: "90%",
@@ -253,7 +246,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 28,
-    fontWeight: "900",
+    fontWeight: "700",
     textAlign: "center",
     lineHeight: 36,
     letterSpacing: -0.5,
@@ -262,7 +255,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 16,
     lineHeight: 24,
-    color: "#556B6B",
+    color: colors.muted,
     textAlign: "center",
     fontWeight: "400",
     paddingHorizontal: 8,
@@ -281,11 +274,11 @@ const styles = StyleSheet.create({
   },
   dotActive: {
     width: 24,
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
   },
   dotInactive: {
     width: 8,
-    backgroundColor: "#C2D0D0",
+    backgroundColor: colors.line,
   },
 
   actions: {
@@ -294,20 +287,20 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   primaryBtn: {
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     paddingVertical: 16,
     borderRadius: 16,
     alignItems: "center",
-    shadowColor: "#0F3D3E",
+    shadowColor: colors.teal,
     shadowOpacity: 0.3,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    elevation: 1,
   },
   primaryBtnText: {
     color: "#fff",
     fontSize: 17,
-    fontWeight: "800",
+    fontWeight: "600",
     letterSpacing: 0.3,
   },
   secondaryBtn: {
@@ -316,12 +309,12 @@ const styles = StyleSheet.create({
   },
   secondaryBtnText: {
     fontSize: 14,
-    color: "#6B8B8C",
+    color: colors.muted,
     fontWeight: "500",
   },
   secondaryBtnAccent: {
-    color: "#0F3D3E",
-    fontWeight: "800",
+    color: colors.teal,
+    fontWeight: "600",
   },
   btnDisabled: {
     opacity: 0.6,

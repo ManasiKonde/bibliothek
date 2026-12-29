@@ -1,7 +1,9 @@
+import { Text } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 /** Title bar with a back button, for screens opened from another screen. */
 export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: string }) {
@@ -14,7 +16,7 @@ export function ScreenHeader({ title, subtitle }: { title: string; subtitle?: st
         accessibilityRole="button"
         accessibilityLabel="Go back"
       >
-        <Ionicons name="arrow-back" size={24} color="#0F3D3E" />
+        <Ionicons name="arrow-back" size={24} color={colors.teal} />
       </Pressable>
       <View style={styles.titles}>
         <Text style={styles.title} numberOfLines={1}>
@@ -38,10 +40,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e0d8",
+    borderBottomColor: colors.line,
   },
   side: { padding: 8, minWidth: 40 },
   titles: { flex: 1, alignItems: "center" },
-  title: { fontSize: 18, fontWeight: "800", color: "#0F3D3E" },
-  subtitle: { fontSize: 12, color: "#6b7280", marginTop: 2 },
+  title: { fontFamily: fonts.serif, fontSize: 18, fontWeight: "600", color: colors.teal },
+  subtitle: { fontSize: 12, color: colors.muted, marginTop: 2 },
 });

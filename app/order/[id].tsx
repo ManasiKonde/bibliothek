@@ -1,3 +1,5 @@
+import { Text } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Order, OrderStatus } from "@/src/types/models";
@@ -5,15 +7,7 @@ import { RequestActions } from "@/components/request-actions";
 import { Ionicons } from "@expo/vector-icons";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 function formatDate(s: string): string {
@@ -116,13 +110,13 @@ export default function OrderDetailScreen() {
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.iconBtn}>
-            <Ionicons name="arrow-back" size={24} color="#0F3D3E" />
+            <Ionicons name="arrow-back" size={24} color={colors.teal} />
           </Pressable>
           <Text style={styles.headerTitle}>Order details</Text>
           <View style={styles.iconBtn} />
         </View>
         {loading ? (
-          <ActivityIndicator size="large" color="#0F3D3E" style={styles.loader} />
+          <ActivityIndicator size="large" color={colors.teal} style={styles.loader} />
         ) : (
           <View style={styles.center}>
             <Text style={styles.muted}>Order not found.</Text>
@@ -141,7 +135,7 @@ export default function OrderDetailScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.iconBtn} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={24} color="#0F3D3E" />
+          <Ionicons name="arrow-back" size={24} color={colors.teal} />
         </Pressable>
         <Text style={styles.headerTitle} numberOfLines={1}>Order details</Text>
         <View style={styles.iconBtn} />
@@ -219,7 +213,7 @@ export default function OrderDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20 },
   header: {
     flexDirection: "row",
@@ -227,28 +221,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e0d8",
+    borderBottomColor: colors.line,
   },
   iconBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F3D3E", flex: 1, textAlign: "center" },
+  headerTitle: { fontFamily: fonts.serif, fontSize: 18, fontWeight: "600", color: colors.teal, flex: 1, textAlign: "center" },
   scroll: { flex: 1 },
   container: { padding: 20 },
   loader: { marginTop: 24 },
-  title: { fontSize: 22, fontWeight: "900", color: "#0F3D3E", marginBottom: 8 },
-  muted: { color: "#666", marginTop: 4 },
+  title: { fontFamily: fonts.serif, fontSize: 22, fontWeight: "700", color: colors.teal, marginBottom: 8 },
+  muted: { color: colors.muted, marginTop: 4 },
   sectionTitle: {
+    fontFamily: fonts.serif,
     fontSize: 16,
-    fontWeight: "900",
-    color: "#0F3D3E",
+    fontWeight: "700",
+    color: colors.teal,
     marginTop: 20,
     marginBottom: 8,
   },
   card: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
-    elevation: 2,
+    elevation: 1,
   },
   bookRow: { flexDirection: "row", gap: 12, alignItems: "center" },
   cover: { width: 72, height: 72, borderRadius: 10 },
@@ -256,41 +251,42 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 10,
-    backgroundColor: "#eee",
+    backgroundColor: colors.sand,
     justifyContent: "center",
     alignItems: "center",
   },
-  coverFallbackText: { fontSize: 11, color: "#666", fontWeight: "700" },
+  coverFallbackText: { fontSize: 11, color: colors.muted, fontWeight: "600" },
   bookInfo: { flex: 1 },
-  bookTitle: { fontSize: 16, fontWeight: "900", color: "#0F3D3E" },
-  price: { fontSize: 16, fontWeight: "800", color: "#0F3D3E", marginTop: 4 },
-  linkText: { fontSize: 14, fontWeight: "800", color: "#0F3D3E", marginTop: 6, textDecorationLine: "underline" },
+  bookTitle: { fontFamily: fonts.serif, fontSize: 16, fontWeight: "700", color: colors.teal },
+  price: { fontSize: 16, fontWeight: "600", color: colors.teal, marginTop: 4 },
+  linkText: { fontSize: 14, fontWeight: "600", color: colors.teal, marginTop: 6, textDecorationLine: "underline" },
   timelineCard: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
-    elevation: 2,
+    elevation: 1,
   },
   timelineRow: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
   timelineDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: "#2E5E4E",
+    backgroundColor: colors.teal,
     marginRight: 12,
   },
   timelineDotLine: { marginBottom: -8 },
-  timelineLabel: { fontSize: 14, fontWeight: "700", color: "#0F3D3E" },
-  partyName: { fontSize: 12, color: "#666", marginBottom: 4 },
-  partyValue: { fontSize: 16, fontWeight: "800", color: "#0F3D3E" },
-  returnReasonText: { fontSize: 14, color: "#444", lineHeight: 20 },
+  timelineLabel: { fontSize: 14, fontWeight: "600", color: colors.teal },
+  partyName: { fontSize: 12, color: colors.muted, marginBottom: 4 },
+  partyValue: { fontSize: 16, fontWeight: "600", color: colors.teal },
+  returnReasonText: { fontSize: 14, color: colors.text, lineHeight: 20 },
   backBtn: {
+    paddingHorizontal: 24,
     marginTop: 24,
-    backgroundColor: "#2E5E4E",
+    backgroundColor: colors.teal,
     paddingVertical: 12,
     borderRadius: 14,
     alignItems: "center",
   },
-  backBtnText: { color: "white", fontWeight: "900" },
+  backBtnText: { color: "white", fontWeight: "700" },
 });

@@ -1,3 +1,6 @@
+import { Text, TextInput } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
+import { CoverThumb } from "@/components/cover-thumb";
 import { ScreenHeader } from "@/components/screen-header";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
@@ -11,8 +14,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -197,7 +198,7 @@ export default function OrdersScreen() {
     return (
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <ScreenHeader title="My Orders" />
-        <ActivityIndicator size="large" color="#0F3D3E" style={styles.loader} />
+        <ActivityIndicator size="large" color={colors.teal} style={styles.loader} />
       </SafeAreaView>
     );
   }
@@ -212,7 +213,7 @@ export default function OrdersScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={["#0F3D3E"]}
+            colors={[colors.teal]}
           />
         }
       >
@@ -226,10 +227,15 @@ export default function OrdersScreen() {
                 style={styles.card}
                 onPress={() => router.push({ pathname: "/order/[id]", params: { id: o.id } })}
               >
-                <Text style={styles.bookTitle}>{o.book_title}</Text>
-                <Text style={styles.muted}>
-                  {o.buyer_name} wants to buy this{o.price != null ? ` for ₹ ${o.price}` : ""}
-                </Text>
+                <View style={styles.bookRow}>
+                  <CoverThumb bookId={o.book_id} />
+                  <View style={styles.bookInfo}>
+                    <Text style={styles.bookTitle}>{o.book_title}</Text>
+                    <Text style={styles.muted}>
+                      {o.buyer_name} wants to buy this{o.price != null ? ` for ₹ ${o.price}` : ""}
+                    </Text>
+                  </View>
+                </View>
                 <Text style={styles.statusMessage}>Tap to accept or decline</Text>
               </Pressable>
             ))}
@@ -245,10 +251,15 @@ export default function OrdersScreen() {
                 style={styles.card}
                 onPress={() => router.push({ pathname: "/order/[id]", params: { id: o.id } })}
               >
-                <Text style={styles.bookTitle}>{o.book_title}</Text>
-                <Text style={styles.muted}>
-                  Buyer: {o.buyer_name} · {formatDate(o.created_at)}
-                </Text>
+                <View style={styles.bookRow}>
+                  <CoverThumb bookId={o.book_id} />
+                  <View style={styles.bookInfo}>
+                    <Text style={styles.bookTitle}>{o.book_title}</Text>
+                    <Text style={styles.muted}>
+                      Buyer: {o.buyer_name} · {formatDate(o.created_at)}
+                    </Text>
+                  </View>
+                </View>
                 {o.return_reason ? (
                   <Text style={styles.returnReasonLabel}>Reason: {o.return_reason}</Text>
                 ) : null}
@@ -290,10 +301,15 @@ export default function OrdersScreen() {
                 style={styles.card}
                 onPress={() => router.push({ pathname: "/order/[id]", params: { id: o.id } })}
               >
-                <Text style={styles.bookTitle}>{o.book_title}</Text>
-                <Text style={styles.muted}>
-                  Buyer: {o.buyer_name} · {formatDate(o.created_at)} · {statusLabel(o.status)}
-                </Text>
+                <View style={styles.bookRow}>
+                  <CoverThumb bookId={o.book_id} />
+                  <View style={styles.bookInfo}>
+                    <Text style={styles.bookTitle}>{o.book_title}</Text>
+                    <Text style={styles.muted}>
+                      Buyer: {o.buyer_name} · {formatDate(o.created_at)} · {statusLabel(o.status)}
+                    </Text>
+                  </View>
+                </View>
                 {o.status === "confirmed" && (o.price == null || o.delivery_address) ? (
                   <Pressable
                     style={[
@@ -335,10 +351,15 @@ export default function OrdersScreen() {
               style={styles.card}
               onPress={() => router.push({ pathname: "/order/[id]", params: { id: o.id } })}
             >
-              <Text style={styles.bookTitle}>{o.book_title}</Text>
-              <Text style={styles.muted}>
-                {formatDate(o.created_at)} · {statusLabel(o.status)}
-              </Text>
+              <View style={styles.bookRow}>
+                <CoverThumb bookId={o.book_id} />
+                <View style={styles.bookInfo}>
+                  <Text style={styles.bookTitle}>{o.book_title}</Text>
+                  <Text style={styles.muted}>
+                    {formatDate(o.created_at)} · {statusLabel(o.status)}
+                  </Text>
+                </View>
+              </View>
               {awaitingArrival(o) ? (
                 <Pressable
                   style={[
@@ -363,7 +384,7 @@ export default function OrdersScreen() {
                       <TextInput
                         style={styles.returnReasonInput}
                         placeholder="e.g. Condition doesn't match listing"
-                        placeholderTextColor="#888"
+                        placeholderTextColor={colors.muted}
                         value={returnOrderId === o.id ? returnReason : ""}
                         onChangeText={(t) => {
                           if (returnOrderId === o.id) setReturnReason(t);
@@ -424,13 +445,6 @@ export default function OrdersScreen() {
           ))
         )}
 
-        <Pressable
-          style={styles.backBtn}
-          onPress={() => router.back()}
-        >
-          <Text style={styles.backBtnText}>Back</Text>
-        </Pressable>
-
         <View style={{ height: 24 }} />
       </ScrollView>
     </SafeAreaView>
@@ -438,40 +452,44 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   scroll: { flex: 1 },
   container: { padding: 20 },
-  title: { fontSize: 24, fontWeight: "900", color: "#0F3D3E", marginBottom: 16 },
+  title: { fontFamily: fonts.serif, fontSize: 24, fontWeight: "700", color: colors.teal, marginBottom: 16 },
   loader: { marginTop: 24 },
-  muted: { color: "#666", marginTop: 4 },
+  muted: { color: colors.muted, marginTop: 4 },
   sectionTitle: {
+    fontFamily: fonts.serif,
     fontSize: 16,
-    fontWeight: "900",
-    color: "#0F3D3E",
+    fontWeight: "700",
+    color: colors.teal,
     marginTop: 16,
     marginBottom: 8,
   },
   card: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
-    elevation: 2,
+    elevation: 1,
   },
-  bookTitle: { fontSize: 16, fontWeight: "900", color: "#0F3D3E" },
+  bookTitle: { fontFamily: fonts.serif, fontSize: 16, fontWeight: "700", color: colors.teal },
+  bookRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  bookInfo: { flex: 1 },
   row: { flexDirection: "row", gap: 10, marginTop: 10 },
   smallBtn: {
-    paddingVertical: 8,
+    alignItems: "center",
+    paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 10,
   },
-  approveBtn: { backgroundColor: "#2E5E4E" },
-  rejectBtn: { backgroundColor: "#6b7280" },
-  smallBtnText: { color: "white", fontWeight: "800", fontSize: 13 },
-  returnSection: { marginTop: 4, gap: 8 },
-  returnReasonLabel: { fontSize: 13, fontWeight: "700", color: "#0F3D3E", marginTop: 6, marginBottom: 6 },
+  approveBtn: { backgroundColor: colors.teal, flex: 1 },
+  rejectBtn: { backgroundColor: colors.muted, flex: 1 },
+  smallBtnText: { color: "white", fontWeight: "600", fontSize: 13 },
+  returnSection: { marginTop: 10, gap: 8 },
+  returnReasonLabel: { fontSize: 13, fontWeight: "600", color: colors.teal, marginTop: 6, marginBottom: 6 },
   returnReasonInput: {
-    backgroundColor: "#f5f1e8",
+    backgroundColor: colors.background,
     borderRadius: 10,
     padding: 10,
     marginBottom: 8,
@@ -480,27 +498,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   returnBtn: {
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 10,
     alignItems: "center",
     flex: 1,
   },
-  returnBtnText: { color: "white", fontWeight: "800" },
+  returnBtnText: { color: "white", fontWeight: "600" },
   cancelReturnBtn: { paddingVertical: 10, paddingHorizontal: 16, justifyContent: "center" },
-  cancelReturnText: { color: "#0F3D3E", fontWeight: "800" },
-  shipBtn: { backgroundColor: "#2E5E4E", marginTop: 8 },
-  statusMessage: { marginTop: 8, fontSize: 14, fontWeight: "800", color: "#0F3D3E" },
-  pendingText: { marginTop: 6, fontSize: 13, color: "#666" },
-  rejectedText: { marginTop: 8, fontSize: 13, color: "#991b1b", fontWeight: "700" },
+  cancelReturnText: { color: colors.teal, fontWeight: "600" },
+  shipBtn: { backgroundColor: colors.teal, marginTop: 12 },
+  statusMessage: { marginTop: 8, fontSize: 14, fontWeight: "600", color: colors.teal },
+  pendingText: { marginTop: 6, fontSize: 13, color: colors.muted },
+  rejectedText: { marginTop: 8, fontSize: 13, color: colors.danger, fontWeight: "600" },
   btnDisabled: { opacity: 0.6 },
-  backBtn: {
-    marginTop: 24,
-    backgroundColor: "#2E5E4E",
-    paddingVertical: 12,
-    borderRadius: 14,
-    alignItems: "center",
-  },
-  backBtnText: { color: "white", fontWeight: "900" },
 });

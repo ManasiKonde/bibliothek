@@ -1,3 +1,5 @@
+import { Text, TextInput } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { ScreenHeader } from "@/components/screen-header";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
@@ -12,8 +14,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -71,7 +71,7 @@ export function RequestForm({ mode }: Props) {
       <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
         <ScreenHeader title={title} />
         {loading || checking ? (
-          <ActivityIndicator size="large" color="#0F3D3E" style={{ marginTop: 60 }} />
+          <ActivityIndicator size="large" color={colors.teal} style={{ marginTop: 60 }} />
         ) : (
           <Text style={styles.message}>This book is no longer listed.</Text>
         )}
@@ -181,7 +181,7 @@ export function RequestForm({ mode }: Props) {
                   <TextInput
                     style={styles.input}
                     placeholder="Address"
-                    placeholderTextColor="#6b7280"
+                    placeholderTextColor={colors.muted}
                     value={address}
                     onChangeText={setAddress}
                     maxLength={300}
@@ -189,7 +189,7 @@ export function RequestForm({ mode }: Props) {
                   <TextInput
                     style={styles.input}
                     placeholder="City"
-                    placeholderTextColor="#6b7280"
+                    placeholderTextColor={colors.muted}
                     value={city}
                     onChangeText={setCity}
                     maxLength={100}
@@ -197,7 +197,7 @@ export function RequestForm({ mode }: Props) {
                   <TextInput
                     style={styles.input}
                     placeholder="Pincode"
-                    placeholderTextColor="#6b7280"
+                    placeholderTextColor={colors.muted}
                     value={pincode}
                     onChangeText={setPincode}
                     keyboardType="number-pad"
@@ -208,7 +208,7 @@ export function RequestForm({ mode }: Props) {
               <TextInput
                 style={styles.input}
                 placeholder="Phone (optional, 10 digits)"
-                placeholderTextColor="#6b7280"
+                placeholderTextColor={colors.muted}
                 value={phone}
                 onChangeText={setPhone}
                 keyboardType="number-pad"
@@ -244,48 +244,48 @@ export function RequestForm({ mode }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F5F1E8" },
+  container: { flex: 1, backgroundColor: colors.background },
   scroll: { padding: 20, paddingBottom: 40 },
-  card: { backgroundColor: "white", borderRadius: 16, overflow: "hidden", elevation: 2, flexDirection: "row" },
+  card: { backgroundColor: colors.surface, borderRadius: 16, overflow: "hidden", elevation: 1, flexDirection: "row" },
   cover: { width: 100, minHeight: 120, resizeMode: "cover" },
   info: { padding: 14, gap: 6, flex: 1 },
-  bookTitle: { fontSize: 18, fontWeight: "900", color: "#0F3D3E" },
-  price: { fontSize: 18, fontWeight: "900", color: "#0F3D3E" },
-  text: { fontSize: 14, lineHeight: 20, color: "#444" },
-  heading: { fontSize: 16, fontWeight: "900", color: "#0F3D3E", marginTop: 20, marginBottom: 10 },
+  bookTitle: { fontFamily: fonts.serif, fontSize: 18, fontWeight: "700", color: colors.teal },
+  price: { fontSize: 18, fontWeight: "700", color: colors.teal },
+  text: { fontSize: 14, lineHeight: 20, color: colors.text },
+  heading: { fontFamily: fonts.serif, fontSize: 16, fontWeight: "700", color: colors.teal, marginTop: 20, marginBottom: 10 },
   choices: { flexDirection: "row", gap: 12, marginBottom: 12 },
   choice: {
     flex: 1,
     paddingVertical: 12,
     borderRadius: 12,
     borderWidth: 2,
-    borderColor: "#ddd",
-    backgroundColor: "white",
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
     alignItems: "center",
   },
-  choiceActive: { borderColor: "#0F3D3E", backgroundColor: "#E8F0EF" },
-  choiceText: { fontWeight: "700", color: "#555" },
-  choiceTextActive: { color: "#0F3D3E" },
+  choiceActive: { borderColor: colors.teal, backgroundColor: colors.tealSoft },
+  choiceText: { fontWeight: "600", color: colors.muted },
+  choiceTextActive: { color: colors.teal },
   input: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
-    color: "#111",
+    color: colors.text,
     marginBottom: 10,
   },
-  hint: { fontSize: 12, lineHeight: 18, color: "#666" },
-  box: { backgroundColor: "#E8F0EF", borderRadius: 12, padding: 14, marginTop: 16, gap: 6 },
-  boxTitle: { fontSize: 15, fontWeight: "800", color: "#0F3D3E" },
-  message: { fontSize: 15, color: "#444", textAlign: "center", marginTop: 24, paddingHorizontal: 20 },
+  hint: { fontSize: 12, lineHeight: 18, color: colors.muted },
+  box: { backgroundColor: colors.tealSoft, borderRadius: 12, padding: 14, marginTop: 16, gap: 6 },
+  boxTitle: { fontFamily: fonts.serif, fontSize: 15, fontWeight: "600", color: colors.teal },
+  message: { fontSize: 15, color: colors.text, textAlign: "center", marginTop: 24, paddingHorizontal: 20 },
   primaryBtn: {
     marginTop: 18,
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     paddingVertical: 14,
     borderRadius: 14,
     alignItems: "center",
   },
   disabled: { opacity: 0.6 },
-  btnText: { color: "white", fontWeight: "900", fontSize: 16 },
+  btnText: { color: "white", fontWeight: "700", fontSize: 16 },
 });

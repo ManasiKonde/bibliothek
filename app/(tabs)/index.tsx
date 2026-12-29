@@ -1,17 +1,17 @@
+import { Text, TextInput } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
-import { Link, useFocusEffect, useRouter } from "expo-router";
+import { BookCard, bookRowStyle } from "@/components/book-card";
+import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -20,19 +20,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const FILTERS = ["All", "Like New", "Very Good", "Good", "Used", "Acceptable", "Annotated", "Dog-eared"];
 
-function getConditionStyle(condition?: string) {
-  const c = (condition || "").toLowerCase();
-  if (c.includes("like new") || c.includes("new")) return styles.chipLikeNew;
-  if (c.includes("good")) return styles.chipGood;
-  if (c.includes("used")) return styles.chipUsed;
-  if (c.includes("annot")) return styles.chipAnnotated;
-  if (c.includes("dog")) return styles.chipDogEared;
-  return styles.chipDefault;
-}
-
 export default function HomeScreen() {
   const { user } = useAuth();
-  const { books, loading, booksError, fetchBooks, getUnreadCount, getPendingRequests } = useBooks();
+  const { books, loading, booksError, fetchBooks, getUnreadCount, getPendingRequests, isWishlisted, toggleWishlist } = useBooks();
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [selectedCondition, setSelectedCondition] = useState<string>("All");
@@ -86,7 +76,7 @@ export default function HomeScreen() {
   }, [books, user?.id, query, selectedCondition, sortOrder]);
   const hasFilters = query.trim() !== "" || selectedCondition !== "All";
   const empty = loading ? (
-    <ActivityIndicator size="large" color="#0F3D3E" style={styles.loader} />
+    <ActivityIndicator size="large" color={colors.teal} style={styles.loader} />
   ) : (
     <View style={styles.emptyWrap}>
       <Text style={styles.emptyTitle}>
@@ -131,7 +121,7 @@ export default function HomeScreen() {
           accessibilityLabel="Messages"
         >
           <View>
-            <Ionicons name="chatbubble-outline" size={26} color="#0F3D3E" />
+            <Ionicons name="chatbubble-outline" size={26} color={colors.teal} />
             {unreadCount > 0 && (
               <View style={styles.unreadBadge}>
                 <Text style={styles.unreadBadgeText}>
@@ -160,11 +150,12 @@ export default function HomeScreen() {
       )}
 
       <View style={styles.searchWrap}>
+        <Ionicons name="search" size={18} color={colors.muted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder="Search by title…"
-          placeholderTextColor="#7a7a7a"
+          placeholderTextColor={colors.muted}
           style={styles.searchInput}
         />
       </View>
@@ -182,8 +173,9 @@ export default function HomeScreen() {
             setSortOrder((prev) => (prev === "none" ? "asc" : prev === "asc" ? "desc" : "none"))
           }
         >
+          <Ionicons name="swap-vertical" size={14} color={colors.teal} />
           <Text style={styles.filterText}>
-            {sortOrder === "none" ? "Sort: Newest" : sortOrder === "asc" ? "₹ Low → High" : "₹ High → Low"}
+            {sortOrder === "none" ? "Newest" : sortOrder === "asc" ? "Price: low to high" : "Price: high to low"}
           </Text>
         </TouchableOpacity>
         {FILTERS.map((filter) => {
@@ -204,77 +196,19 @@ export default function HomeScreen() {
 
       <FlatList
         data={filtered}
+        numColumns={2}
+        columnWrapperStyle={bookRowStyle}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 24 }}
         keyboardShouldPersistTaps="handled"
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#0F3D3E"]} />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.teal]} />
         }
         ListEmptyComponent={empty}
-        renderItem={({ item }) => {
-          const firstImage = item.images?.[0];
-          const coverUri = typeof firstImage === "string" && firstImage.startsWith("http") ? firstImage : null;
-          const extraCount = (item.images?.length || 0) - 1;
-
-          return (
-            <Link href={`/book/${item.id}`} asChild>
-              <TouchableOpacity
-                style={styles.card}
-                activeOpacity={0.92}
-              >
-              <View style={styles.coverWrap}>
-                {coverUri ? (
-                  <Image source={{ uri: coverUri }} style={styles.cover} />
-                ) : (
-                  <View style={styles.noCover}>
-                    <Text style={styles.noCoverText}>No cover</Text>
-                  </View>
-                )}
-
-                {extraCount > 0 ? (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>+{extraCount} photos</Text>
-                  </View>
-                ) : null}
-              </View>
-
-              <View style={styles.info}>
-                <Text style={styles.title} numberOfLines={2}>
-                  {item.title}
-                </Text>
-
-                <View style={styles.metaRow}>
-                  <View style={styles.chips}>
-                    <View style={[styles.chipBase, getConditionStyle(item.condition)]}>
-                      <Text style={styles.chipText}>{item.condition || "Condition"}</Text>
-                    </View>
-                    {item.listing_type === "rent" ? (
-                      <View style={[styles.chipBase, styles.chipRent]}>
-                        <Text style={styles.chipText}>For rent</Text>
-                      </View>
-                    ) : null}
-                    {item.sold || item.rented ? (
-                      <View style={styles.soldChip}>
-                        <Text style={styles.soldChipText}>{item.sold ? "Sold" : "Rented out"}</Text>
-                      </View>
-                    ) : null}
-                    {item.flags?.length === 0 ? (
-                      <Text style={styles.trustBadgeGreen}>No damage reported</Text>
-                    ) : null}
-                  </View>
-                  <Text style={styles.price}>
-                    ₹ {item.price}
-                    {item.listing_type === "rent" && item.rental_days
-                      ? ` / ${item.rental_days} days`
-                      : ""}
-                  </Text>
-                </View>
-              </View>
-            </TouchableOpacity>
-            </Link>
-          );
-        }}
+        renderItem={({ item }) => (
+          <BookCard book={item} saved={isWishlisted(item.id)} onToggleSaved={() => toggleWishlist(item.id)} />
+        )}
       />
     </SafeAreaView>
   );
@@ -285,7 +219,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 20,
     paddingTop: 8,
-    backgroundColor: "#F5F1E8",
+    backgroundColor: colors.background,
   },
   headerRow: {
     flexDirection: "row",
@@ -293,8 +227,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 10,
   },
-  header: { fontSize: 30, fontWeight: "800", color: "#0F3D3E" },
-  subtitle: { marginTop: 4, color: "#2E5E4E" },
+  header: { fontFamily: fonts.serif, fontSize: 30, fontWeight: "600", color: colors.teal },
+  subtitle: { marginTop: 2, color: colors.muted },
   messageIconBtn: { padding: 8 },
   unreadBadge: {
     position: "absolute",
@@ -303,7 +237,7 @@ const styles = StyleSheet.create({
     minWidth: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: "#dc2626",
+    backgroundColor: colors.accent,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 4,
@@ -311,108 +245,51 @@ const styles = StyleSheet.create({
   unreadBadgeText: {
     color: "#fff",
     fontSize: 11,
-    fontWeight: "800",
+    fontWeight: "600",
   },
 
   searchWrap: {
-    backgroundColor: "white",
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    elevation: 2,
-    marginBottom: 14,
-  },
-  searchInput: { fontSize: 15, color: "#111" },
-
-  card: {
-    backgroundColor: "white",
-    borderRadius: 16,
-    marginBottom: 18,
-    overflow: "hidden",
-    elevation: 4,
-  },
-  coverWrap: { position: "relative", backgroundColor: "#fff" },
-  cover: { width: "100%", height: 230, resizeMode: "cover" },
-  noCover: {
-    width: "100%",
-    height: 230,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "#eee",
-  },
-  noCoverText: { color: "#666", fontWeight: "600" },
-
-  badge: {
-    position: "absolute",
-    right: 12,
-    bottom: 12,
-    backgroundColor: "rgba(15, 61, 62, 0.85)",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  badgeText: { color: "white", fontSize: 12, fontWeight: "700" },
-
-  info: { padding: 14 },
-  title: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: "#0F3D3E",
-    marginBottom: 10,
-  },
-  metaRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
     gap: 8,
+    backgroundColor: colors.surface,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingHorizontal: 16,
+    marginBottom: 14,
   },
-  chips: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
-  price: { fontSize: 16, fontWeight: "900", color: "#0F3D3E" },
+  searchInput: { flex: 1, fontSize: 15, paddingVertical: 11 },
 
-  chipBase: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 },
-  chipText: { fontSize: 12, fontWeight: "800", color: "#111" },
   requestBanner: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     marginBottom: 12,
   },
-  requestBannerText: { color: "white", fontWeight: "800", flex: 1 },
-  soldChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: "#b91c1c",
-  },
-  soldChipText: { fontSize: 12, fontWeight: "800", color: "white" },
-  chipDefault: { backgroundColor: "#EAEAEA" },
-  chipLikeNew: { backgroundColor: "#D1FAE5" },
-  chipGood: { backgroundColor: "#DBEAFE" },
-  chipUsed: { backgroundColor: "#FEF3C7" },
-  chipAnnotated: { backgroundColor: "#FCE7F3" },
-  chipDogEared: { backgroundColor: "#E9D5FF" },
-  chipRent: { backgroundColor: "#CFFAFE" },
+  requestBannerText: { color: "white", fontWeight: "600", flex: 1 },
   loader: { marginTop: 60 },
 
   emptyWrap: { marginTop: 50, alignItems: "center", padding: 20 },
   emptyTitle: {
+    fontFamily: fonts.serif,
     fontSize: 18,
-    fontWeight: "900",
-    color: "#0F3D3E",
+    fontWeight: "700",
+    color: colors.teal,
     marginBottom: 8,
   },
-  emptyText: { textAlign: "center", color: "#555", marginBottom: 14 },
+  emptyText: { textAlign: "center", color: colors.muted, marginBottom: 14 },
   emptyBtn: {
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 12,
   },
-  emptyBtnText: { color: "white", fontWeight: "900" },
+  emptyBtnText: { color: "white", fontWeight: "700" },
   filterRow: {
     flexDirection: "row",
     gap: 8,
@@ -422,35 +299,22 @@ const styles = StyleSheet.create({
   filterTextActive: { color: "white" },
 
   filterBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: "#EAEAEA",
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
   },
-
-  filterActive: {
-    backgroundColor: "#0F3D3E",
-  },
-
-  filterText: {
-    fontWeight: "800",
-    fontSize: 12,
-    color: "#111",
-  },
-
+  filterActive: { backgroundColor: colors.teal, borderColor: colors.teal },
+  filterText: { fontWeight: "500", fontSize: 13, color: colors.text },
   sortBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
     borderRadius: 999,
-    backgroundColor: "#DBEAFE",
-  },
-  trustBadgeGreen: {
-    backgroundColor: "#DCFCE7",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    fontSize: 10,
-    fontWeight: "800",
-    color: "#15803D",
+    backgroundColor: colors.tealSoft,
   },
 });

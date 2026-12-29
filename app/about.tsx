@@ -1,6 +1,8 @@
+import { Text } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { ScreenHeader } from "@/components/screen-header";
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function About() {
@@ -17,8 +19,8 @@ export default function About() {
         <View style={styles.card}>
           <Text style={styles.heading}>What is Bibliothek?</Text>
           <Text style={styles.text}>
-            Bibliothek is a reader-first marketplace where people can buy and
-            sell books with confidence. Listings include real images and honest
+            Bibliothek is a reader-first marketplace where people can buy, sell
+            and rent books with confidence. Listings include real images and honest
             condition notes so buyers don’t have to “hope” the book is fine —
             they can actually see it.
           </Text>
@@ -47,22 +49,23 @@ export default function About() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   container: { padding: 20 },
-  subtitle: { marginTop: 6, marginBottom: 14, color: "#2E5E4E" },
+  subtitle: { marginTop: 6, marginBottom: 14, color: colors.green },
 
   card: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 14,
     marginBottom: 14,
-    elevation: 3,
+    elevation: 1,
   },
   heading: {
+    fontFamily: fonts.serif,
     fontSize: 16,
-    fontWeight: "900",
-    color: "#0F3D3E",
+    fontWeight: "700",
+    color: colors.teal,
     marginBottom: 8,
   },
-  text: { color: "#444", lineHeight: 20, marginBottom: 6 },
+  text: { color: colors.text, lineHeight: 20, marginBottom: 6 },
 });

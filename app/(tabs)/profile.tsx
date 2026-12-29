@@ -1,3 +1,5 @@
+import { Text, TextInput } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import { useRouter } from "expo-router";
@@ -10,10 +12,9 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function ProfileScreen() {
@@ -26,6 +27,7 @@ export default function ProfileScreen() {
   const [addressLine, setAddressLine] = useState(user?.address_line || "");
   const [addressCity, setAddressCity] = useState(user?.address_city || "");
   const [addressPincode, setAddressPincode] = useState(user?.address_pincode || "");
+  const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -157,22 +159,39 @@ export default function ProfileScreen() {
           <>
             <Text style={styles.title}>Profile</Text>
 
-            {/* Account Card */}
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Account</Text>
-              <Text style={styles.muted}>Email</Text>
-              <Text style={styles.value}>{user.email}</Text>
-
-              <View style={styles.divider} />
-
-              <Text style={styles.muted}>Your listings</Text>
-              <Text style={styles.value}>{myListingsCount}</Text>
+            <View style={styles.account}>
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>{(user.name || user.email || "?").charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.accountName} numberOfLines={1}>{user.name || "Reader"}</Text>
+                <Text style={styles.muted} numberOfLines={1}>{user.email}</Text>
+              </View>
             </View>
 
-            {/* Edit Card */}
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Edit Details</Text>
+            <View style={styles.tiles}>
+              <Pressable style={styles.tile} accessibilityRole="button" onPress={() => router.push("/orders")}>
+                <Ionicons name="bag-handle-outline" size={24} color={colors.teal} />
+                <Text style={styles.tileText}>My Orders</Text>
+              </Pressable>
+              <Pressable style={styles.tile} accessibilityRole="button" onPress={() => router.push("/rentals")}>
+                <Ionicons name="time-outline" size={24} color={colors.teal} />
+                <Text style={styles.tileText}>My Rentals</Text>
+              </Pressable>
+            </View>
 
+            <View style={styles.card}>
+              <Pressable
+                style={styles.editHeader}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: editing }}
+                onPress={() => setEditing((v) => !v)}
+              >
+                <Text style={[styles.cardTitle, { marginBottom: 0 }]}>Edit details</Text>
+                <Ionicons name={editing ? "chevron-up" : "chevron-down"} size={20} color={colors.teal} />
+              </Pressable>
+              {editing ? (
+                <>
               <Text style={styles.label}>Name</Text>
               <TextInput
                 value={name}
@@ -217,10 +236,12 @@ export default function ProfileScreen() {
                   {saving ? "Saving..." : "Save Changes"}
                 </Text>
               </Pressable>
+                </>
+              ) : null}
             </View>
 
             <Text style={[styles.cardTitle, { marginBottom: 10 }]}>
-              My Listings
+              My Listings ({myListingsCount})
             </Text>
           </>
         }
@@ -255,44 +276,27 @@ export default function ProfileScreen() {
         }}
         ListFooterComponent={
           <>
-            <Pressable
-              style={styles.secondaryBtn}
-              onPress={() => router.push("/about")}
-            >
-              <Text style={styles.secondaryText}>About</Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.secondaryBtn}
-              onPress={() => router.push("/orders")}
-            >
-              <Text style={styles.secondaryText}>My Orders</Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.secondaryBtn}
-              onPress={() => router.push("/rentals")}
-            >
-              <Text style={styles.secondaryText}>My Rentals</Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.secondaryBtn}
-              onPress={() => router.push("/faq")}
-            >
-              <Text style={styles.secondaryText}>FAQ</Text>
-            </Pressable>
-
-            <Pressable
-              style={styles.secondaryBtn}
-              onPress={() => router.push("/terms")}
-            >
-              <Text style={styles.secondaryText}>Terms & Conditions</Text>
-            </Pressable>
-
-            <Pressable style={styles.secondaryBtn} onPress={onLogout}>
-              <Text style={styles.secondaryText}>Logout</Text>
-            </Pressable>
+            <View style={[styles.card, styles.menu]}>
+              {(
+                [
+                  ["information-circle-outline", "About", () => router.push("/about")],
+                  ["help-circle-outline", "FAQ", () => router.push("/faq")],
+                  ["document-text-outline", "Terms & Conditions", () => router.push("/terms")],
+                  ["log-out-outline", "Logout", onLogout],
+                ] as const
+              ).map(([icon, label, onPress], index) => (
+                <Pressable
+                  key={label}
+                  style={[styles.menuRow, index > 0 && styles.menuLine]}
+                  accessibilityRole="button"
+                  onPress={onPress}
+                >
+                  <Ionicons name={icon} size={20} color={colors.teal} />
+                  <Text style={styles.menuText}>{label}</Text>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
+              ))}
+            </View>
 
             {myListingsCount > 0 ? (
               <Pressable style={styles.dangerBtn} onPress={onDeleteListings}>
@@ -310,107 +314,120 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   container: {
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: 20,
-    backgroundColor: "#F5F1E8",
+    backgroundColor: colors.background,
   },
   containerKeyboard: { paddingBottom: 24 },
 
   title: {
+    fontFamily: fonts.serif,
     fontSize: 28,
-    fontWeight: "900",
-    color: "#0F3D3E",
+    fontWeight: "700",
+    color: colors.teal,
   },
-  subtitle: { marginTop: 6, marginBottom: 14, color: "#2E5E4E" },
+  subtitle: { marginTop: 6, marginBottom: 14, color: colors.green },
 
   card: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 14,
     marginBottom: 14,
-    elevation: 3,
+    elevation: 1,
   },
   cardTitle: {
-    fontWeight: "900",
-    color: "#0F3D3E",
+    fontFamily: fonts.serif,
+    fontWeight: "700",
+    color: colors.teal,
     marginBottom: 10,
     fontSize: 16,
   },
-  muted: { color: "#666" },
-  value: { fontWeight: "900", color: "#111", marginTop: 4 },
+  muted: { color: colors.muted },
+  value: { fontWeight: "700", color: colors.text, marginTop: 4 },
 
-  divider: { height: 1, backgroundColor: "#eee", marginVertical: 12 },
+  divider: { height: 1, backgroundColor: colors.sand, marginVertical: 12 },
 
-  label: { marginTop: 10, marginBottom: 6, color: "#444", fontWeight: "800" },
+  label: { marginTop: 10, marginBottom: 6, color: colors.text, fontWeight: "600" },
   input: {
-    backgroundColor: "#fafafa",
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: "#eee",
+    borderColor: colors.sand,
   },
 
   primaryBtn: {
     marginTop: 14,
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     paddingVertical: 14,
     borderRadius: 14,
     alignItems: "center",
   },
   btnDisabled: { opacity: 0.6 },
-  primaryText: { color: "white", fontWeight: "900", fontSize: 16 },
+  primaryText: { color: "white", fontWeight: "700", fontSize: 16 },
 
-  secondaryBtn: {
-    backgroundColor: "#2E5E4E",
-    paddingVertical: 12,
-    borderRadius: 14,
+  account: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 14, marginBottom: 18 },
+  avatar: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.teal,
     alignItems: "center",
-    marginTop: 6,
+    justifyContent: "center",
   },
-  secondaryText: { color: "white", fontWeight: "900" },
-
-  dangerBtn: {
-    backgroundColor: "#b91c1c",
-    paddingVertical: 12,
-    borderRadius: 14,
-    alignItems: "center",
-    marginTop: 10,
+  avatarText: { fontFamily: fonts.serif, fontSize: 26, color: "white" },
+  accountName: { fontFamily: fonts.serif, fontSize: 21, color: colors.teal },
+  tiles: { flexDirection: "row", gap: 12, marginBottom: 14 },
+  tile: {
+    flex: 1,
+    gap: 8,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: colors.tealSoft,
   },
-  dangerText: { color: "white", fontWeight: "900" },
+  tileText: { fontWeight: "600", color: colors.teal },
+  editHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  menu: { marginTop: 18, paddingVertical: 2 },
+  menuRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 15 },
+  menuLine: { borderTopWidth: 1, borderTopColor: colors.line },
+  menuText: { flex: 1, fontSize: 15, fontWeight: "500" },
+  dangerBtn: { paddingVertical: 12, alignItems: "center" },
+  dangerText: { color: colors.danger, fontWeight: "600" },
   listItem: {
     flexDirection: "row",
     gap: 12,
     alignItems: "center",
-    backgroundColor: "#F5F1E8",
+    backgroundColor: colors.background,
     borderRadius: 14,
     padding: 10,
   },
   thumb: {
-    width: 58,
-    height: 58,
-    borderRadius: 14,
+    width: 48,
+    height: 68,
+    borderRadius: 8,
     resizeMode: "cover",
   },
   thumbFallback: {
-    width: 58,
-    height: 58,
-    borderRadius: 14,
-    backgroundColor: "#eee",
+    width: 48,
+    height: 68,
+    borderRadius: 8,
+    backgroundColor: colors.sand,
     justifyContent: "center",
     alignItems: "center",
   },
   thumbFallbackText: {
-    color: "#666",
-    fontWeight: "800",
+    color: colors.muted,
+    fontWeight: "600",
     fontSize: 11,
   },
   bookTitle: {
+    fontFamily: fonts.serif,
     fontSize: 14,
-    fontWeight: "900",
-    color: "#0F3D3E",
+    fontWeight: "700",
+    color: colors.teal,
     marginBottom: 4,
   },
 });

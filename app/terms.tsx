@@ -1,7 +1,9 @@
+import { Text } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Terms() {
@@ -10,7 +12,7 @@ export default function Terms() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.iconBtn} accessibilityLabel="Go back">
-          <Ionicons name="arrow-back" size={24} color="#0F3D3E" />
+          <Ionicons name="arrow-back" size={24} color={colors.teal} />
         </Pressable>
         <Text style={styles.headerTitle}>Terms & Conditions</Text>
         <View style={styles.iconBtn} />
@@ -83,7 +85,7 @@ export default function Terms() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -91,27 +93,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e0d8",
+    borderBottomColor: colors.line,
   },
   iconBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { fontSize: 18, fontWeight: "800", color: "#0F3D3E" },
+  headerTitle: { fontFamily: fonts.serif, fontSize: 18, fontWeight: "600", color: colors.teal },
   scroll: { flex: 1 },
   container: { padding: 20 },
-  title: { fontSize: 22, fontWeight: "900", color: "#0F3D3E" },
-  subtitle: { marginTop: 6, marginBottom: 14, color: "#2E5E4E" },
+  title: { fontFamily: fonts.serif, fontSize: 22, fontWeight: "700", color: colors.teal },
+  subtitle: { marginTop: 6, marginBottom: 14, color: colors.green },
 
   card: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 16,
     padding: 14,
     marginBottom: 14,
-    elevation: 3,
+    elevation: 1,
   },
   heading: {
+    fontFamily: fonts.serif,
     fontSize: 16,
-    fontWeight: "900",
-    color: "#0F3D3E",
+    fontWeight: "700",
+    color: colors.teal,
     marginBottom: 8,
   },
-  text: { color: "#444", lineHeight: 20, marginBottom: 6 },
+  text: { color: colors.text, lineHeight: 20, marginBottom: 6 },
 });

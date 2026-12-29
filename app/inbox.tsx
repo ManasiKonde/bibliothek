@@ -1,17 +1,13 @@
+import { Text } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Conversation } from "@/src/types/models";
+import { CoverThumb } from "@/components/cover-thumb";
 import { ScreenHeader } from "@/components/screen-header";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 function formatTime(iso: string): string {
@@ -69,7 +65,7 @@ export default function InboxScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#0F3D3E" />
+          <ActivityIndicator size="large" color={colors.teal} />
         </View>
       ) : conversations.length === 0 ? (
         <View style={styles.center}>
@@ -99,6 +95,7 @@ export default function InboxScreen() {
                 })
               }
             >
+              <CoverThumb bookId={c.bookId} />
               <View style={styles.rowContent}>
                 <Text style={styles.rowTitle} numberOfLines={1}>
                   {title}
@@ -125,38 +122,39 @@ export default function InboxScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
   },
-  title: { fontSize: 22, fontWeight: "900", color: "#0F3D3E", marginBottom: 8 },
-  muted: { color: "#666", textAlign: "center" },
-  mutedSmall: { color: "#888", fontSize: 12, marginTop: 4, textAlign: "center" },
+  title: { fontFamily: fonts.serif, fontSize: 22, fontWeight: "700", color: colors.teal, marginBottom: 8 },
+  muted: { color: colors.muted, textAlign: "center" },
+  mutedSmall: { color: colors.muted, fontSize: 12, marginTop: 4, textAlign: "center" },
 
   row: {
+    gap: 14,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e0d8",
-    backgroundColor: "#fff",
+    borderBottomColor: colors.line,
+    backgroundColor: colors.surface,
   },
   rowContent: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 16, fontWeight: "700", color: "#0F3D3E" },
-  rowPreview: { fontSize: 14, color: "#6b7280", marginTop: 2 },
+  rowTitle: { fontFamily: fonts.serif, fontSize: 16, fontWeight: "600", color: colors.teal },
+  rowPreview: { fontSize: 14, color: colors.muted, marginTop: 2 },
   rowEnd: { alignItems: "flex-end", gap: 4, marginLeft: 8 },
-  rowTime: { fontSize: 12, color: "#6b7280" },
+  rowTime: { fontSize: 12, color: colors.muted },
   unread: {
     minWidth: 20,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 10,
-    backgroundColor: "#dc2626",
+    backgroundColor: colors.accent,
     alignItems: "center",
   },
-  unreadText: { color: "white", fontSize: 11, fontWeight: "800" },
+  unreadText: { color: "white", fontSize: 11, fontWeight: "600" },
 });

@@ -36,7 +36,7 @@ The app is not trusted with anything important. Postgres checks every change:
 | Layer | Choice |
 |-------|--------|
 | App | React Native (Expo SDK 54), TypeScript, expo-router |
-| UI | React Navigation (tabs + stack), react-native-safe-area-context, Ionicons, Moti (login/signup) |
+| UI | React Navigation (tabs + stack), react-native-safe-area-context, Ionicons, Moti (login/signup), Fraunces and DM Sans fonts |
 | Backend | Supabase (Auth, Postgres, Edge Functions) |
 | State | React Context (AuthContext, BookContext) |
 | Storage | Supabase Storage (book photos), AsyncStorage (session, wishlist) |
@@ -70,6 +70,7 @@ bibliothek/
 │   ├── context/
 │   │   ├── AuthContext.tsx   # User, login/signup/logout, profile fields, push
 │   │   └── BookContext.tsx   # Books, wishlist, orders, rentals, messages
+│   ├── theme.ts              # Colours and fonts
 │   ├── lib/
 │   │   ├── supabaseClient.ts
 │   │   ├── photos.ts         # Photo upload and delete
@@ -82,7 +83,7 @@ bibliothek/
 │   │   └── AddBookScreen.tsx # List a book (sell or rent)
 │   └── types/
 │       └── models.ts         # Book, Order, Rental, Message, Review, etc.
-├── components/              # Shared UI (request form, request actions, headers)
+├── components/              # Shared UI (text, book card, request form, headers)
 ├── hooks/
 ├── assets/
 ├── supabase/

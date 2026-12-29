@@ -1,3 +1,6 @@
+import { Text } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
+import { CoverThumb } from "@/components/cover-thumb";
 import { ScreenHeader } from "@/components/screen-header";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
@@ -5,14 +8,7 @@ import type { Rental, RentalStatus } from "@/src/types/models";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 function formatDate(iso: string): string {
@@ -100,7 +96,7 @@ export default function RentalsScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#0F3D3E" />
+          <ActivityIndicator size="large" color={colors.teal} />
         </View>
       ) : rentals.length === 0 ? (
         <View style={styles.center}>
@@ -116,13 +112,14 @@ export default function RentalsScreen() {
               style={styles.row}
               onPress={() => router.push({ pathname: "/rental/[id]", params: { id: r.id } })}
             >
+              <CoverThumb bookId={r.book_id} />
               <View style={styles.rowContent}>
                 <Text style={styles.rowTitle} numberOfLines={1}>{r.book_title ?? "Book"}</Text>
                 <Text style={styles.rowMeta}>
                   {rentalSummary(r, user.id)}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#666" />
+              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
             </Pressable>
           )}
         />
@@ -132,16 +129,16 @@ export default function RentalsScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   center: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
   },
-  title: { fontSize: 22, fontWeight: "900", color: "#0F3D3E", marginBottom: 8 },
-  muted: { color: "#666", textAlign: "center" },
-  mutedSmall: { color: "#888", fontSize: 12, marginTop: 4, textAlign: "center" },
+  title: { fontFamily: fonts.serif, fontSize: 22, fontWeight: "700", color: colors.teal, marginBottom: 8 },
+  muted: { color: colors.muted, textAlign: "center" },
+  mutedSmall: { color: colors.muted, fontSize: 12, marginTop: 4, textAlign: "center" },
 
   header: {
     flexDirection: "row",
@@ -149,28 +146,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e0d8",
+    borderBottomColor: colors.line,
   },
   backBtn: { padding: 8, minWidth: 40 },
   headerTitle: {
+    fontFamily: fonts.serif,
     flex: 1,
     fontSize: 18,
-    fontWeight: "800",
-    color: "#0F3D3E",
+    fontWeight: "600",
+    color: colors.teal,
     textAlign: "center",
   },
 
   list: { flex: 1 },
   row: {
+    gap: 14,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e0d8",
-    backgroundColor: "#fff",
+    borderBottomColor: colors.line,
+    backgroundColor: colors.surface,
   },
   rowContent: { flex: 1, minWidth: 0 },
-  rowTitle: { fontSize: 16, fontWeight: "700", color: "#0F3D3E" },
-  rowMeta: { fontSize: 13, color: "#6b7280", marginTop: 4 },
+  rowTitle: { fontFamily: fonts.serif, fontSize: 16, fontWeight: "600", color: colors.teal },
+  rowMeta: { fontSize: 13, color: colors.muted, marginTop: 4 },
 });

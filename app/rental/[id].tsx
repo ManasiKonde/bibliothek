@@ -1,3 +1,5 @@
+import { Text } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Rental, RentalStatus } from "@/src/types/models";
@@ -6,14 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MAX_PHOTOS, uploadPhotos } from "@/src/lib/photos";
 
@@ -96,7 +91,7 @@ export default function RentalDetailScreen() {
       <SafeAreaView style={styles.safe} edges={["top"]}>
         <View style={styles.header}>
           <Pressable onPress={() => router.back()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={24} color="#0F3D3E" />
+            <Ionicons name="arrow-back" size={24} color={colors.teal} />
           </Pressable>
           <Text style={styles.headerTitle}>Rental</Text>
           <View style={styles.backBtn} />
@@ -206,7 +201,7 @@ export default function RentalDetailScreen() {
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color="#0F3D3E" />
+          <Ionicons name="arrow-back" size={24} color={colors.teal} />
         </Pressable>
         <Text style={styles.headerTitle} numberOfLines={1}>{rental.book_title ?? "Rental"}</Text>
         <View style={styles.backBtn} />
@@ -284,10 +279,10 @@ export default function RentalDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20 },
-  title: { fontSize: 22, fontWeight: "900", color: "#0F3D3E", marginBottom: 8 },
-  muted: { color: "#666", textAlign: "center" },
+  title: { fontFamily: fonts.serif, fontSize: 22, fontWeight: "700", color: colors.teal, marginBottom: 8 },
+  muted: { color: colors.muted, textAlign: "center" },
 
   header: {
     flexDirection: "row",
@@ -295,33 +290,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: "#e5e0d8",
+    borderBottomColor: colors.line,
   },
   backBtn: { padding: 8, minWidth: 40 },
-  headerTitle: { flex: 1, fontSize: 16, fontWeight: "800", color: "#0F3D3E", textAlign: "center" },
+  headerTitle: { flex: 1, fontSize: 16, fontWeight: "600", color: colors.teal, textAlign: "center" },
 
   scroll: { padding: 16, paddingBottom: 40 },
   block: {
-    backgroundColor: "#fff",
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 14,
     marginBottom: 12,
   },
-  blockTitle: { fontSize: 14, fontWeight: "800", color: "#0F3D3E", marginBottom: 8 },
-  statusText: { fontSize: 16, fontWeight: "700", color: "#333", marginBottom: 4 },
-  row: { fontSize: 14, color: "#333", marginBottom: 4 },
-  termsText: { fontSize: 14, color: "#333", marginBottom: 8 },
+  blockTitle: { fontFamily: fonts.serif, fontSize: 14, fontWeight: "600", color: colors.teal, marginBottom: 8 },
+  statusText: { fontSize: 16, fontWeight: "600", color: colors.text, marginBottom: 4 },
+  row: { fontSize: 14, color: colors.text, marginBottom: 4 },
+  termsText: { fontSize: 14, color: colors.text, marginBottom: 8 },
 
   primaryBtn: {
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     paddingVertical: 14,
     borderRadius: 14,
     alignItems: "center",
     marginTop: 8,
   },
-  primaryBtnText: { color: "white", fontWeight: "900", fontSize: 16 },
+  primaryBtnText: { color: "white", fontWeight: "700", fontSize: 16 },
   btnDisabled: { opacity: 0.6 },
   txRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 6 },
-  txType: { fontSize: 14, color: "#333", textTransform: "capitalize" },
-  txAmount: { fontSize: 14, fontWeight: "700", color: "#0F3D3E" },
+  txType: { fontSize: 14, color: colors.text, textTransform: "capitalize" },
+  txAmount: { fontSize: 14, fontWeight: "600", color: colors.teal },
 });

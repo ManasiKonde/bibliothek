@@ -1,3 +1,5 @@
+import { Text, TextInput } from "@/components/text";
+import { colors, fonts } from "@/src/theme";
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
 import type { Review } from "@/src/types/models";
@@ -14,15 +16,13 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from "react-native";
 import ImageViewer from "react-native-image-zoom-viewer";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
-const IMAGE_SIZE = SCREEN_WIDTH - 40;
+const IMAGE_SIZE = Math.min(SCREEN_WIDTH - 130, 340);
 
 export default function BookDetails() {
   const { user } = useAuth();
@@ -37,6 +37,7 @@ export default function BookDetails() {
     addReview,
   } = useBooks();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
   const id = typeof params.id === "string" ? params.id : params.id?.[0];
   const [imageIndex, setImageIndex] = useState(0);
@@ -67,7 +68,7 @@ export default function BookDetails() {
   if (!book && loading) {
     return (
       <SafeAreaView style={styles.safe} edges={["top"]}>
-        <ActivityIndicator size="large" color="#0F3D3E" style={{ marginTop: 80 }} />
+        <ActivityIndicator size="large" color={colors.teal} style={{ marginTop: 80 }} />
       </SafeAreaView>
     );
   }
@@ -85,6 +86,8 @@ export default function BookDetails() {
     );
   }
 
+  const isRent = book.listing_type === "rent";
+  const taken = sold || Boolean(book.rented);
   const imageUris = (book.images ?? []).filter((u) => u.startsWith("http"));
   const hasFlags =
     Array.isArray(book.flags) && book.flags.length > 0;
@@ -190,7 +193,7 @@ export default function BookDetails() {
             style={styles.iconBtn}
             accessibilityLabel="Go back"
           >
-            <Ionicons name="arrow-back" size={24} color="#0F3D3E" />
+            <Ionicons name="arrow-back" size={24} color={colors.teal} />
           </Pressable>
           <Pressable
             onPress={() => toggleWishlist(book.id)}
@@ -202,7 +205,7 @@ export default function BookDetails() {
             <Ionicons
               name={saved ? "heart" : "heart-outline"}
               size={26}
-              color={saved ? "#b91c1c" : "#0F3D3E"}
+              color={saved ? colors.danger : colors.teal}
             />
           </Pressable>
         </View>
@@ -266,10 +269,12 @@ export default function BookDetails() {
         <Text style={styles.title}>{String(book.title)}</Text>
 
         <View style={styles.priceRow}>
-          <Text style={styles.price}>
-            ₹ {String(book.price)}
-            {book.listing_type === "rent" && book.rental_days ? ` / ${book.rental_days} days` : ""}
-          </Text>
+          {isSeller ? (
+            <Text style={styles.price}>
+              ₹ {book.price}
+              {isRent ? ` / ${book.rental_days} days` : ""}
+            </Text>
+          ) : null}
           <View style={styles.conditionChip}>
             <Text style={styles.conditionChipText}>
               {String(book.condition ?? "Condition")}
@@ -349,42 +354,6 @@ export default function BookDetails() {
           </View>
         ) : null}
 
-        {!sold && !book.rented && !isSeller ? (
-          book.listing_type === "rent" ? (
-            <Pressable
-              style={styles.buyBtn}
-              onPress={() => router.push({ pathname: "/rent-checkout/[id]", params: { id: book.id } })}
-            >
-              <Text style={styles.buyText}>Request to rent</Text>
-            </Pressable>
-          ) : (
-            <Pressable
-              style={styles.buyBtn}
-              onPress={() => router.push(`/checkout/${book.id}`)}
-            >
-              <Text style={styles.buyText}>Request to buy</Text>
-            </Pressable>
-          )
-        ) : null}
-
-        {!isSeller ? (
-          <Pressable
-            style={styles.messageBtn}
-            onPress={() =>
-                router.push({
-                  pathname: "/messages/[bookId]",
-                  params: {
-                    bookId: book.id,
-                    otherUserId: book.seller?.id,
-                    bookTitle: book.title,
-                  },
-                })
-              }
-          >
-            <Text style={styles.messageBtnText}>Message seller</Text>
-          </Pressable>
-        ) : null}
-
         <Text style={styles.reviewsHeading}>Reviews</Text>
         {reviewsLoading ? (
           <Text style={styles.mutedText}>Loading reviews...</Text>
@@ -404,7 +373,7 @@ export default function BookDetails() {
                       key={star}
                       name={star <= r.rating ? "star" : "star-outline"}
                       size={14}
-                      color="#EAB308"
+                      color={colors.star}
                     />
                   ))}
                 </View>
@@ -437,7 +406,7 @@ export default function BookDetails() {
                     <Ionicons
                       name={star <= reviewRating ? "star" : "star-outline"}
                       size={28}
-                      color="#EAB308"
+                      color={colors.star}
                     />
                   </Pressable>
                 ))}
@@ -447,7 +416,7 @@ export default function BookDetails() {
                 value={reviewComment}
                 onChangeText={setReviewComment}
                 placeholder="Your experience with this listing..."
-                placeholderTextColor="#888"
+                placeholderTextColor={colors.muted}
                 style={styles.reviewInput}
                 multiline
                 maxLength={2000}
@@ -468,6 +437,43 @@ export default function BookDetails() {
 
         <View style={{ height: 32 }} />
       </ScrollView>
+      {!isSeller ? (
+        <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+          <View style={styles.barPrice}>
+            <Text style={styles.price}>₹ {book.price}</Text>
+            {isRent ? <Text style={styles.barNote}>for {book.rental_days} days</Text> : null}
+          </View>
+          <Pressable
+            style={styles.barMessage}
+            accessibilityRole="button"
+            accessibilityLabel="Message seller"
+            onPress={() =>
+              router.push({
+                pathname: "/messages/[bookId]",
+                params: { bookId: book.id, otherUserId: book.seller.id, bookTitle: book.title },
+              })
+            }
+          >
+            <Ionicons name="chatbubble-outline" size={22} color={colors.teal} />
+          </Pressable>
+          <Pressable
+            style={[styles.barButton, taken && styles.barButtonOff]}
+            disabled={taken}
+            accessibilityRole="button"
+            onPress={() =>
+              router.push(
+                isRent
+                  ? { pathname: "/rent-checkout/[id]", params: { id: book.id } }
+                  : { pathname: "/checkout/[id]", params: { id: book.id } }
+              )
+            }
+          >
+            <Text style={[styles.barButtonText, taken && styles.barButtonTextOff]}>
+              {sold ? "Sold" : book.rented ? "Rented out" : isRent ? "Request to rent" : "Request to buy"}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
       </KeyboardAvoidingView>
 
       <Modal
@@ -499,7 +505,7 @@ export default function BookDetails() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#F5F1E8" },
+  safe: { flex: 1, backgroundColor: colors.background },
   container: { paddingHorizontal: 20, paddingBottom: 20 },
   containerKeyboard: { paddingBottom: 40 },
 
@@ -512,18 +518,19 @@ const styles = StyleSheet.create({
   iconBtn: { padding: 8 },
 
   galleryScroll: { marginHorizontal: -20 },
-  galleryContent: { paddingHorizontal: 20, gap: 12 },
+  galleryContent: { paddingHorizontal: (SCREEN_WIDTH - IMAGE_SIZE) / 2, gap: 12 },
   galleryImage: {
-    height: 280,
+    height: IMAGE_SIZE * 1.4,
     borderRadius: 16,
     overflow: "hidden",
   },
   noImage: {
-    backgroundColor: "#ddd",
+    alignSelf: "center",
+    backgroundColor: colors.line,
     justifyContent: "center",
     alignItems: "center",
   },
-  noImageText: { color: "#666", fontWeight: "700" },
+  noImageText: { color: colors.muted, fontWeight: "600" },
 
   dots: {
     flexDirection: "row",
@@ -535,16 +542,11 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#ccc",
+    backgroundColor: colors.line,
   },
-  dotActive: { backgroundColor: "#0F3D3E", width: 18 },
+  dotActive: { backgroundColor: colors.teal, width: 18 },
 
-  title: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: "#0F3D3E",
-    marginTop: 16,
-  },
+  title: { fontFamily: fonts.serif, fontWeight: "700", fontSize: 28, lineHeight: 34, color: colors.teal, marginTop: 20 },
   priceRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -552,114 +554,138 @@ const styles = StyleSheet.create({
     marginTop: 10,
     flexWrap: "wrap",
   },
-  price: { fontSize: 20, fontWeight: "900", color: "#0F3D3E" },
+  price: { fontSize: 22, fontWeight: "700", color: colors.accent },
   conditionChip: {
-    backgroundColor: "#2E5E4E",
+    backgroundColor: colors.tealSoft,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
-  conditionChipText: { color: "white", fontSize: 12, fontWeight: "800" },
+  conditionChipText: { color: colors.teal, fontSize: 12, fontWeight: "600" },
   soldChip: {
-    backgroundColor: "#b91c1c",
+    backgroundColor: colors.danger,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
   },
-  soldChipText: { color: "white", fontSize: 12, fontWeight: "800" },
+  soldChipText: { color: "white", fontSize: 12, fontWeight: "600" },
 
   sellerCard: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 14,
     marginTop: 16,
-    elevation: 2,
+    elevation: 1,
   },
-  sellerLabel: { fontSize: 12, color: "#666", marginBottom: 4 },
-  sellerName: { fontSize: 16, fontWeight: "800", color: "#0F3D3E" },
-  sellerLocation: { fontSize: 14, color: "#555", marginTop: 2 },
+  sellerLabel: { fontSize: 12, color: colors.muted, marginBottom: 4 },
+  sellerName: { fontSize: 16, fontWeight: "600", color: colors.teal },
+  sellerLocation: { fontSize: 14, color: colors.muted, marginTop: 2 },
 
   flagsSection: { marginTop: 16 },
   flagsLabel: {
     fontSize: 14,
-    fontWeight: "800",
-    color: "#0F3D3E",
+    fontWeight: "600",
+    color: colors.teal,
     marginBottom: 8,
   },
   flagsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   flagChip: {
-    backgroundColor: "#FEF3C7",
+    backgroundColor: colors.sand,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
   },
-  flagChipText: { fontSize: 12, fontWeight: "700", color: "#92400E" },
+  flagChipText: { fontSize: 12, fontWeight: "600", color: colors.muted },
 
   notesSection: {
     marginTop: 16,
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 12,
     borderLeftWidth: 4,
-    borderLeftColor: "#2E5E4E",
+    borderLeftColor: colors.green,
   },
   notesLabel: {
     fontSize: 12,
-    fontWeight: "800",
-    color: "#666",
+    fontWeight: "600",
+    color: colors.muted,
     marginBottom: 6,
   },
-  notesText: { fontSize: 14, color: "#333", lineHeight: 20 },
+  notesText: { fontSize: 14, color: colors.text, lineHeight: 20 },
 
   rentalBlock: {
     marginTop: 16,
     padding: 14,
-    backgroundColor: "#E8F0EF",
+    backgroundColor: colors.tealSoft,
     borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#0F3D3E",
   },
-  rentalBlockTitle: { fontSize: 16, fontWeight: "800", color: "#0F3D3E", marginBottom: 8 },
-  rentalRow: { fontSize: 14, color: "#333", marginBottom: 4 },
+  rentalBlockTitle: { fontSize: 16, fontWeight: "600", color: colors.teal, marginBottom: 8 },
+  rentalRow: { fontSize: 14, color: colors.text, marginBottom: 4 },
   sellerActions: { marginTop: 16, gap: 10 },
   markSoldBtn: {
-    backgroundColor: "#2E5E4E",
+    backgroundColor: colors.teal,
     padding: 14,
     borderRadius: 12,
     alignItems: "center",
   },
-  markSoldText: { color: "white", fontWeight: "800" },
+  markSoldText: { color: "white", fontWeight: "600" },
   deleteBtn: {
-    backgroundColor: "#b91c1c",
+    borderWidth: 1,
+    borderColor: colors.danger,
     padding: 14,
     borderRadius: 12,
     alignItems: "center",
   },
-  deleteBtnText: { color: "white", fontWeight: "800" },
+  deleteBtnText: { color: colors.danger, fontWeight: "600" },
 
-  buyBtn: {
-    marginTop: 24,
-    backgroundColor: "#0F3D3E",
-    padding: 16,
-    borderRadius: 14,
+  bar: {
+    flexDirection: "row",
     alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
   },
-  buyText: { color: "white", fontWeight: "900", fontSize: 17 },
+  barPrice: { flex: 1 },
+  barNote: { fontSize: 12, color: colors.muted },
+  barMessage: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  barButton: {
+    height: 48,
+    paddingHorizontal: 24,
+    borderRadius: 24,
+    backgroundColor: colors.teal,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  barButtonOff: { backgroundColor: colors.sand },
+  barButtonText: { color: "white", fontWeight: "600", fontSize: 16 },
+  barButtonTextOff: { color: colors.muted },
 
   reviewsHeading: {
+    fontFamily: fonts.serif,
     fontSize: 18,
-    fontWeight: "900",
-    color: "#0F3D3E",
+    fontWeight: "700",
+    color: colors.teal,
     marginTop: 28,
     marginBottom: 10,
   },
-  mutedText: { fontSize: 14, color: "#666", marginBottom: 12 },
+  mutedText: { fontSize: 14, color: colors.muted, marginBottom: 12 },
   reviewsList: { gap: 10, marginBottom: 16 },
   reviewCard: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 12,
-    elevation: 2,
+    elevation: 1,
   },
   reviewHeader: {
     flexDirection: "row",
@@ -667,37 +693,28 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 6,
   },
-  reviewUser: { fontSize: 14, fontWeight: "800", color: "#0F3D3E" },
-  reviewDate: { fontSize: 12, color: "#666" },
+  reviewUser: { fontSize: 14, fontWeight: "600", color: colors.teal },
+  reviewDate: { fontSize: 12, color: colors.muted },
   starsRow: { flexDirection: "row", gap: 2 },
-  reviewComment: { fontSize: 14, color: "#444", lineHeight: 20 },
-  alreadyReviewedText: { fontSize: 14, color: "#2E5E4E", fontWeight: "700" },
-  messageBtn: {
-    marginTop: 10,
-    backgroundColor: "#e5e7eb",
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  messageBtnText: { color: "#0F3D3E", fontWeight: "800" },
-
+  reviewComment: { fontSize: 14, color: colors.text, lineHeight: 20 },
+  alreadyReviewedText: { fontSize: 14, color: colors.green, fontWeight: "600" },
   writeReviewCard: {
-    backgroundColor: "white",
+    backgroundColor: colors.surface,
     borderRadius: 14,
     padding: 14,
     marginTop: 8,
-    elevation: 2,
+    elevation: 1,
   },
   writeReviewTitle: {
     fontSize: 16,
-    fontWeight: "900",
-    color: "#0F3D3E",
+    fontWeight: "700",
+    color: colors.teal,
     marginBottom: 12,
   },
-  reviewLabel: { fontSize: 12, fontWeight: "700", color: "#555", marginBottom: 6 },
+  reviewLabel: { fontSize: 12, fontWeight: "600", color: colors.muted, marginBottom: 6 },
   starBtn: { padding: 4 },
   reviewInput: {
-    backgroundColor: "#f5f5f5",
+    backgroundColor: colors.sand,
     borderRadius: 10,
     padding: 12,
     fontSize: 14,
@@ -706,12 +723,12 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   reviewSubmitBtn: {
-    backgroundColor: "#2E5E4E",
+    backgroundColor: colors.teal,
     padding: 12,
     borderRadius: 10,
     alignItems: "center",
   },
-  reviewSubmitText: { color: "white", fontWeight: "800" },
+  reviewSubmitText: { color: "white", fontWeight: "600" },
   btnDisabled: { opacity: 0.6 },
   zoomClose: {
     position: "absolute",
@@ -723,13 +740,13 @@ const styles = StyleSheet.create({
   },
 
   notFound: { flex: 1, padding: 20, justifyContent: "center" },
-  notFoundText: { fontSize: 16, color: "#444", marginBottom: 12 },
+  notFoundText: { fontSize: 16, color: colors.text, marginBottom: 12 },
   backBtn: {
     alignSelf: "flex-start",
-    backgroundColor: "#0F3D3E",
+    backgroundColor: colors.teal,
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 10,
   },
-  backBtnText: { color: "white", fontWeight: "800" },
+  backBtnText: { color: "white", fontWeight: "600" },
 });
