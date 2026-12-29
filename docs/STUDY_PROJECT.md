@@ -17,7 +17,7 @@ A short checklist to understand how Bibliothek is built and where things live.
 
 ## 2. Auth
 
-- **`src/context/AuthContext.tsx`** – `user`, `initializing`, `login`, `signup`, `logout`, `updateName`, `updateLocation`. User from Supabase session; `user_metadata` for name/location.
+- **`src/context/AuthContext.tsx`** – `user`, `initializing`, `login`, `signup`, `logout`, `updateProfile`, `sendPasswordReset`, `resetPassword`. User from Supabase session; `user_metadata` for name/location.
 - **`app/(auth)/login.tsx`** – Email/password, calls `login()`, then `router.replace("/(tabs)")`.
 - **`app/(auth)/signup.tsx`** – Name, email, password; calls `signup()`; on success sets user in context then `router.replace("/(tabs)")`. Link to Terms.
 
@@ -29,7 +29,7 @@ A short checklist to understand how Bibliothek is built and where things live.
 
 - **`src/context/BookContext.tsx`** – Central place for books and book-related actions:
   - **State:** `books`, `loading`, `wishlist` (AsyncStorage).
-  - **API:** `fetchBooks`, `addBook`, `deleteBook`, `markAsSold`, `clearAllBooks`, `getReviews`, `addReview`, `getOrdersForUser`, `requestReturn`, `setOrderReturnStatus`, `toggleWishlist`, `isWishlisted`, `clearWishlist`.
+  - **API:** `fetchBooks`, `addBook`, `deleteBook`, `markAsSold`, `clearAllBooks`, `getReviews`, `addReview`, `getOrdersForUser`, `requestBook`, `changeOrder`, `changeRental`, `requestReturn`, `setOrderReturnStatus`, `toggleWishlist`, `isWishlisted`, `clearWishlist`.
 - **`src/types/models.ts`** – Types: `Book`, `BookCondition`, `BookFlag`, `Review`, `Order`, `OrderStatus`, `Seller`.
 - **DB → app:** `mapRowToBook()` turns Supabase rows (e.g. `seller_id`, `seller_name`, `seller_location`) into `Book` with `book.seller: { id, name, location }`.
 
@@ -43,8 +43,10 @@ A short checklist to understand how Bibliothek is built and where things live.
 |----------------------|------|
 | Home list, search, filter, sort | `app/(tabs)/index.tsx` |
 | Add book form, upload images | `src/screens/AddBookScreen.tsx` (used by `app/(tabs)/sell.tsx`) |
-| Book detail, gallery, reviews, Buy Now, seller actions | `app/book/[id].tsx` |
-| Checkout, Pay button | `app/checkout/[id].tsx` |
+| Book detail, gallery, reviews, request button, seller actions | `app/book/[id].tsx` |
+| Request to buy or rent | `components/request-form.tsx` |
+| Accept, decline, cancel, start a rental | `components/request-actions.tsx` |
+| My Rentals, recording a return | `app/rentals.tsx`, `app/rental/[id].tsx` |
 | My Orders, return request, approve/reject | `app/orders.tsx` |
 | Profile, edit name/location, My Listings, links | `app/(tabs)/profile.tsx` |
 | Wishlist | `app/(tabs)/wishlist.tsx` |
@@ -60,8 +62,8 @@ A short checklist to understand how Bibliothek is built and where things live.
 - **`src/lib/supabaseClient.ts`** – Supabase client; uses `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
 - **Tables:** `books` (id, title, price, condition, flags, notes, images, seller_*, created_at, sold_at), `reviews`, `orders`. RLS on all.
 - **Storage:** `book-images` bucket; upload path `{user.id}/{filename}`.
-- **Migrations:** `supabase/migrations/001_*.sql` … `006_*.sql` (RLS, columns, reviews, orders, notes).
-- **Edge Functions:** `send-message-notification`, `send-rental-reminders`. Payments were removed and will be redesigned.
+- **Migrations:** `supabase/migrations/001_*.sql` … `021_*.sql`. Start with 019 (security) and 021 (requests).
+- **Edge Functions:** `send-message-notification`, `send-rental-reminders`. There are no payment functions; people pay each other directly.
 
 **Study:** Where is RLS defined for `books`? Who can delete a row? (See `001_books_rls_and_storage.sql`.)
 
@@ -82,9 +84,9 @@ A short checklist to understand how Bibliothek is built and where things live.
 ## 7. Quick “where is…?” map
 
 - **Where is the book list loaded?** – `BookContext.fetchBooks()` in a `useEffect` on mount; also after add/delete/markAsSold.
-- **Where are images uploaded?** – `AddBookScreen` → `uploadImages()` (expo-file-system base64 → Supabase Storage) → URLs go into `book.images`.
-- **Where is the order created?** – Nowhere at the moment. Checkout shows "Coming soon" until the request flow is built.
-- **Where is wishlist stored?** – AsyncStorage key `bibliothek_wishlist`; BookContext reads/writes it.
+- **Where are images uploaded?** – `src/lib/photos.ts` → `uploadPhotos()` (Supabase Storage) → URLs go into `book.images`.
+- **Where is the order created?** – `BookContext.requestBook()` inserts a request; the `fill_request` trigger in migration 021 fills in the rest.
+- **Where is wishlist stored?** – AsyncStorage key `bibliothek_wishlist_<userId>`; BookContext reads/writes it.
 - **Where are reviews stored?** – Supabase `reviews` table; BookContext `getReviews` / `addReview`.
 
 ---

@@ -1,6 +1,6 @@
 # Bibliothek
 
-A React Native (Expo) marketplace app for second-hand books. Users can list books for sale or rent with condition and damage flags, browse and filter listings, and message sellers. Buying and renting in the app are being rebuilt.
+A React Native (Expo) marketplace app for second-hand books. Readers can buy, sell and rent books, chat with each other, and manage orders, returns and rentals.
 
 **Tagline:** *Where the stories travel.*
 
@@ -8,15 +8,26 @@ A React Native (Expo) marketplace app for second-hand books. Users can list book
 
 ## Features
 
-- **Auth** – Sign up / login with email (Supabase Auth). Profile: name, location, delivery address.
-- **Books** – List books for **sell** or **rent** with title, price, condition, damage flags, notes, images. Edit/delete and mark as sold.
-- **Home** – Browse others’ listings with search, condition filter, and price sort. Unread message count badge.
-- **Wishlist** – Save books locally (AsyncStorage); clear from profile.
-- **Buy and rent** – Being rebuilt. Checkout screens show "Coming soon" and let buyers message the seller. No orders, rentals or payments are created.
-- **Orders** – List orders; seller can mark shipped/delivered; buyer can request return (with reason); seller can approve/reject return.
-- **Rentals** – List existing rentals; sellers can mark returns with photos and record late or damage fees, settled directly with the renter.
-- **Messages** – Per-book conversations between buyer and seller; unread count; inbox list.
-- **Push** – Optional push notification registration (development build; skipped in Expo Go).
+- **Accounts** – Sign up, log in and reset a password by email code (Supabase Auth). Profile with name, location and an optional delivery address.
+- **Browse** – Search by title, filter by condition, sort by price. Book pages have a photo gallery with zoom, condition notes and reviews.
+- **Sell or rent out** – List a book with up to 5 photos, a price, its condition and damage flags. Rentals also have a period, rules, a deposit and fees.
+- **Buying** – The buyer sends a request; the seller accepts or declines. Accepting marks the book as sold and declines other requests.
+- **Renting** – Works the same way. The rental period starts when the renter confirms having the book. The seller records the return, with photos and any late or damage fee.
+- **Returns** – A buyer can request a return within 7 days of delivery; the seller approves or rejects it.
+- **Chat** – One conversation per person per book, with unread counts.
+- **Wishlist** – Saved on the phone, separately for each account.
+
+Buyers and sellers pay each other directly. The app does not take payments.
+
+### How the rules are enforced
+
+The app is not trusted with anything important. Postgres checks every change:
+
+- **Row level security** decides who can see and change each row.
+- **Column permissions** mean a request contains only the book, a name and optional delivery details.
+- **Triggers** fill in the buyer, seller, price, terms and status, and allow only valid status changes.
+- **Row locking** on the book means it cannot be sold or lent twice, even if two requests are accepted at once.
+- Delivery details are removed when a request is declined or cancelled.
 
 ---
 
@@ -28,7 +39,7 @@ A React Native (Expo) marketplace app for second-hand books. Users can list book
 | UI | React Navigation (tabs + stack), react-native-safe-area-context, Ionicons, Moti (login/signup) |
 | Backend | Supabase (Auth, Postgres, Edge Functions) |
 | State | React Context (AuthContext, BookContext) |
-| Storage | AsyncStorage (session, wishlist) |
+| Storage | Supabase Storage (book photos), AsyncStorage (session, wishlist) |
 
 ---
 
@@ -43,10 +54,10 @@ bibliothek/
 │   │   ├── sell.tsx        # Sell (wraps AddBookScreen)
 │   │   ├── wishlist.tsx
 │   │   └── profile.tsx
-│   ├── (auth)/             # Login, Signup
+│   ├── (auth)/             # Login, Signup, Forgot password
 │   ├── book/[id].tsx       # Book detail (buy/rent, wishlist, reviews, message)
-│   ├── checkout/[id].tsx   # Buy (coming soon)
-│   ├── rent-checkout/[id].tsx  # Rent (coming soon)
+│   ├── checkout/[id].tsx   # Request to buy
+│   ├── rent-checkout/[id].tsx  # Request to rent
 │   ├── order/[id].tsx      # Order detail (seller/buyer actions)
 │   ├── orders.tsx          # Orders list
 │   ├── rental/[id].tsx     # Rental detail (return, recorded charges)
@@ -61,16 +72,17 @@ bibliothek/
 │   │   └── BookContext.tsx   # Books, wishlist, orders, rentals, messages
 │   ├── lib/
 │   │   ├── supabaseClient.ts
-│   │   └── validation.ts     # Email etc.
+│   │   ├── photos.ts         # Photo upload and delete
+│   │   └── validation.ts     # Email and password checks
 │   ├── services/
 │   │   ├── bookService.ts          # Unused; to be cleaned up
-│   │   ├── deliveryService.ts      # Pincode list (currently unused)
+│   │   ├── deliveryService.ts      # Unused; to be cleaned up
 │   │   └── notificationService.ts  # Push registration
 │   ├── screens/
-│   │   └── AddBookScreen.tsx # List/edit book (sell or rent)
+│   │   └── AddBookScreen.tsx # List a book (sell or rent)
 │   └── types/
 │       └── models.ts         # Book, Order, Rental, Message, Review, etc.
-├── components/              # Shared UI (e.g. Screen, themed components)
+├── components/              # Shared UI (request form, request actions, headers)
 ├── hooks/
 ├── assets/
 ├── supabase/
@@ -157,18 +169,21 @@ Migrations live in `supabase/migrations/`. Run them **in this order** in the Sup
 | 16 | `016_orders_rentals_delivery_address.sql` | Delivery address columns on orders + rentals |
 | 17 | `017_orders_rentals_delivery_phone.sql` | `delivery_phone` on orders + rentals |
 | 18 | `018_books_extension_major_damage.sql` | Extension + major damage fields on books |
+| 19 | `019_security_hardening.sql` | Column permissions, stricter policies and status checks |
+| 20 | `020_returns_from_delivery.sql` | `delivered_at`; returns allowed for 7 days after delivery |
+| 21 | `021_buy_and_rent_requests.sql` | Buying and renting by request; `price` on orders, `rented_out` on books |
 
 **Note:** You must have the `books` table and `book-images` bucket created first (see `supabase/README_BACKEND.md` Step 0 if needed).
 
 | Table | Purpose |
 |-------|---------|
-| **books** | Listings: `id`, `title`, `price`, `condition`, `flags`, `notes`, `images`, `seller_id`, `seller_name`, `seller_location`, `created_at`, `sold_at`. For rent: `listing_type`, `rental_days`, `usage_rules`, `damage_penalty`, `late_penalty_per_day`, `security_deposit`, `extension_days`, `extension_fee`, `major_damage_penalty`. RLS: anyone read; insert/update/delete only own (`seller_id = auth.uid()`). |
-| **orders** | Purchases: `id`, `buyer_id`, `buyer_name`, `book_id`, `book_title`, `seller_id`, `status` (completed, confirmed, shipped, delivered, return_*), `return_reason`, `created_at`, delivery columns (`delivery_address`, `delivery_city`, `delivery_pincode`, `delivery_phone`, `delivery_lat`, `delivery_lng`). RLS: buyer/seller see own. |
+| **books** | Listings: `id`, `title`, `price`, `condition`, `flags`, `notes`, `images`, `seller_id`, `seller_name`, `seller_location`, `created_at`, `sold_at`, `rented_out`. For rent: `listing_type`, `rental_days`, `usage_rules`, `damage_penalty`, `late_penalty_per_day`, `security_deposit`, `extension_days`, `extension_fee`, `major_damage_penalty`. RLS: anyone read; sellers add, mark as sold and delete their own. |
+| **orders** | Purchases: `id`, `buyer_id`, `buyer_name`, `book_id`, `book_title`, `seller_id`, `price`, `status` (requested, declined, cancelled, confirmed, shipped, delivered, return_*; completed on older orders), `return_reason`, `created_at`, `delivered_at`, delivery columns (`delivery_address`, `delivery_city`, `delivery_pincode`, `delivery_phone`, `delivery_lat`, `delivery_lng`). RLS: buyer/seller see own. |
 | **reviews** | Per-book reviews: `id`, `book_id`, `user_id`, `user_name`, `rating`, `comment`, `created_at`. RLS: anyone read; insert own; delete own. |
-| **messages** | Chat per book: `id`, `book_id`, `book_title`, `from_user_id`, `to_user_id`, `text`, `created_at`, `read_at`. RLS: participants read/insert; both can update (e.g. set `read_at`). |
-| **rentals** | Rent agreements: `id`, `book_id`, `book_title`, `seller_id`, `buyer_id`, `buyer_name`, terms (rental_days, usage_rules, damage_penalty, late_penalty_per_day), amounts (rental_fee, security_deposit, extension_fee), dates (start_date, due_date, return_date, extended_due_date), `status` (active, overdue, completed, blocked), payment ids, `pre_rental_images`, `return_images`, `extension_used`, delivery columns. RLS: buyer/seller see and update own. |
-| **rental_violations** | Warnings/restrictions: `user_id`, `warning_count`, `restricted_until`, `blocked`. RLS: user reads own; seller of a rental with that buyer can update. |
-| **rental_transactions** | Audit: `rental_id`, `type` (rental_payment, deposit_refund, late_fee, damage_fee, extension_fee), `amount_paise`, `razorpay_payment_id`, `notes`, `created_at`. RLS: visible to buyer/seller of the rental. |
+| **messages** | Chat per book: `id`, `book_id`, `book_title`, `from_user_id`, `to_user_id`, `text`, `created_at`, `read_at`. RLS: participants read; a buyer can write to the seller and either side can reply; only the receiver can mark as read. |
+| **rentals** | Rent agreements: `id`, `book_id`, `book_title`, `seller_id`, `buyer_id`, `buyer_name`, terms (rental_days, usage_rules, damage_penalty, late_penalty_per_day), amounts (rental_fee, security_deposit, extension_fee), dates (start_date, due_date, return_date, extended_due_date), `status` (requested, accepted, declined, cancelled, active, overdue, completed), `pre_rental_images`, `return_images`, `extension_used`, delivery columns. RLS: buyer/seller see their own; triggers limit the changes. |
+| **rental_violations** | Warnings/restrictions: `user_id`, `warning_count`, `restricted_until`, `blocked`. RLS: user reads own; only the database updates it, after late returns. |
+| **rental_transactions** | Record of fees: `rental_id`, `type` (late_fee, damage_fee), `amount_paise`, `notes`, `created_at`. RLS: visible to buyer/seller of the rental. |
 | **push_tokens** | Expo push tokens: `user_id`, `token` (unique). RLS: user manages own. |
 
 **Storage:** Bucket `book-images` for listing photos. Policies: anyone read; authenticated upload/delete only under path `{auth.uid()}/...`.
@@ -192,12 +207,6 @@ You need the [Supabase CLI](https://supabase.com/docs/guides/cli) and a local Su
    By default this serves all functions in `supabase/functions/`. Use `--env-file .env.local` to pass a local env file.
 
 4. **Invoke from app:** Point the app at your local functions by setting `EXPO_PUBLIC_SUPABASE_URL` to your **hosted** project URL (recommended). Edge Function requests from the app go to the hosted project; for local-only testing you’d use a tunnel (e.g. `ngrok`) and override the functions URL if your client supports it. In practice, deploy functions to the hosted project; use `supabase functions serve` to develop and test new function code before deploying with `supabase functions deploy`.
-
----
-
-## Delivery (Pincodes)
-
-`src/services/deliveryService.ts` holds a sample list of 6-digit Indian pincodes (`DELIVERABLE_PINCODES`). Nothing uses it while checkout is being rebuilt.
 
 ---
 

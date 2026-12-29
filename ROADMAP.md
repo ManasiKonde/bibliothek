@@ -1,61 +1,26 @@
-# Bibliothek – What’s Built & Next Steps
+# Bibliothek – Status and next steps
 
-> "Where the stories travel!"
+> "Where the stories travel."
 
----
+## Built
 
-## What You Already Have
+| Feature | Notes |
+|---|---|
+| Accounts | Sign up, log in, reset password by email code, profile and optional delivery address |
+| Browse | Search by title, filter by condition, sort by price, pull to refresh |
+| Listings | Sell or rent, up to 5 photos, condition notes, mark as sold, delete |
+| Book page | Photo gallery with zoom, seller, condition notes, reviews |
+| Wishlist | Saved on the phone, separate for each account |
+| Buying | Request, accept or decline, cancel, confirm receipt |
+| Renting | Request, accept or decline, handover, due date, late and damage fees, return photos |
+| Returns | Within 7 days of delivery; the seller approves or rejects |
+| Chat | One conversation per person per book, unread counts |
 
-### Tech stack in use
-- **React Native + Expo** (expo-router, tabs)
-- **Supabase**: Auth (email/password), Database (`books` table), Storage (`book-images` bucket for uploads)
-- **Color scheme**: Cream `#F5F1E8`, deep teal `#0F3D3E`, forest green `#2E5E4E`
+Buyers and sellers pay each other directly. The app does not handle money.
 
-### Implemented features
+## Possible next steps
 
-| Feature | Status | Notes |
-|--------|--------|--------|
-| **Login / Signup** | Done | AuthContext, login + signup screens, session persistence |
-| **Home** | Done | List from Supabase, search by title, filter (All / Good / Like New), sort by price (low/high), empty state |
-| **Add book** | Done | Title, price, condition, 1–5 images; uploads to Supabase Storage then inserts book with image URLs |
-| **Book detail** | Done | Cover, title, price, condition, “Buy Now” → checkout |
-| **Checkout** | Being rebuilt | Old Razorpay flow removed; screens show "Coming soon" |
-| **Profile** | Done | Email, listing count, edit name/location, “My Listings”, About, FAQ, Logout, Clear All Books (dev) |
-| **FAQs** | Done | Accordion list |
-| **About** | Done | What is Bibliothek, why it exists, what you care about |
-| **Wishlist screen** | Done | BookContext exposes wishlist, toggleWishlist, isWishlisted; persisted in AsyncStorage |
-| **Terms & Conditions** | Done | Full page; linked from signup, profile, checkout; back button in header |
-| **Book detail polish** | Done | Gallery (horizontal + zoom), seller name/location, condition flags, wishlist heart, reviews list + write review (with “already reviewed” and date) |
-| **Damage flags on Add Book** | Done | Chips for all BookFlag options; saved with listing |
-| **Reviews** | Done | Supabase `reviews` table; list on book detail; write review (rating + comment); one review per user; review date shown |
-
-### Not built yet
-- **Return flow**: “Request return” on order, status (pending/approved/rejected), seller action
-- **Payments**: old Razorpay code removed; a new, simpler design will be built from scratch
-- **Buyer–seller chat**: no messaging
-- **Rent a book**: future scope only
-
----
-
-## Suggested Next Steps (In Order)
-
-### Next priorities
-1. **Return flow**  
-   - “Request return” on My Orders; store return status on order (e.g. `return_requested`, `return_approved`, `return_rejected`).  
-   - Seller can approve/reject in app. (Terms already describe the policy.)
-
-2. **Payments (new design)**
-   - Server looks up the price, Razorpay confirms to the server by signed webhook, then the order is confirmed once per payment.
-   - Purchases only at first; test mode until sellers can be paid out.
-
-### Later
-3. **Buyer–seller messaging**: e.g. Supabase Realtime or `messages` table and a basic chat screen.
-4. **Rent a book**: new flow with duration, price, return date (future scope).
-
----
-
-## One-Line Summary
-
-You have: auth, home (others’ books + My Listings), add book (with damage flags), book detail (gallery, seller, flags, wishlist, reviews), profile, Terms, FAQ, About, wishlist. **Next: buy/rent request flow, then payments.**
-
-If you tell me which step you want to do first (e.g. “fix wishlist” or “add reviews”), I can walk you through it screen-by-screen and code-by-code.
+1. **Push notifications on Android** – the code is there; it needs a Firebase project.
+2. **Rental reminders** – the Edge Function exists; it needs a daily schedule.
+3. **Custom email sender** – Supabase's built-in email is meant for testing.
+4. **Payments** – only if the app becomes a real business.

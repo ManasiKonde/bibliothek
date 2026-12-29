@@ -55,7 +55,7 @@ High-level flow of the app (auth, tabs, and main user journeys).
 │ /book/[id]  │  flags,     │ /book/[id]  │ FAQ → /faq             │
 │             │  images)    │             │ Terms → /terms          │
 │             │ → Supabase  │             │ Logout                  │
-│             │             │             │ Clear All Books (dev)  │
+│             │             │             │ Delete all my listings │
 └─────────────┴─────────────┴─────────────┴────────────────────────┘
 ```
 
@@ -76,13 +76,13 @@ High-level flow of the app (auth, tabs, and main user journeys).
        │  price,      │ │ (AsyncStorage│ │                 │
        │  seller,     │ │  local)     │ │ Yes → Mark sold │
        │  flags)      │ └─────────────┘ │      Delete     │
-       └──────────────┘                 │ No  → Buy Now   │
+       └──────────────┘                 │ No  → Request   │
               │                         │      (if !sold) │
               │                         └────────┬────────┘
               │                                  │
               ▼                                  ▼
        ┌──────────────┐                  ┌──────────────┐
-       │ Reviews      │                  │ Buy Now      │
+       │ Reviews      │                  │ Request      │
        │ List +       │                  │ → /checkout/ │
        │ "Write       │                  │   [id]       │
        │  review"     │                  └──────────────┘
@@ -91,15 +91,29 @@ High-level flow of the app (auth, tabs, and main user journeys).
        └──────────────┘
 ```
 
-- **Buy Now** is shown only when the book is not sold and the current user is **not** the seller.
+- **Request to buy** or **Request to rent** is shown only when the book is not sold or rented out and the current user is **not** the seller.
 - Reviews: list from Supabase `reviews`; submit via `addReview` (logged-in user).
 
 ---
 
-## 4. Checkout (being rebuilt)
+## 4. Buying and renting by request
 
-`/checkout/[id]` and `/rent-checkout/[id]` show the book, a "Coming soon" notice and a
-**Message seller** button. No order, rental or payment is created.
+```
+ Buy   /checkout/[id]        requested → confirmed → (shipped) → delivered → return_requested
+                                 │            │                                  → approved / rejected
+                                 └ declined   └ cancelled (book is listed again)
+                                   or cancelled
+
+ Rent  /rent-checkout/[id]   requested → accepted → active → (overdue) → completed
+                                 │            │
+                                 └ declined   └ cancelled (book is available again)
+                                   or cancelled
+```
+
+- The buyer sends the request; the seller accepts or declines it in `/order/[id]` or `/rental/[id]`.
+- Accepting takes the book off the market and declines other requests for it.
+- The buyer or the seller marks an order delivered. Only the renter can start a rental.
+- Payment is arranged directly between the two people.
 
 ---
 
@@ -112,6 +126,7 @@ High-level flow of the app (auth, tabs, and main user journeys).
                     │  → orders where buyer_id or seller_id = user.id
                     ▼
      ┌─────────────────────────────────────────────────────────┐
+     │ Purchase requests (as seller) → /order/[id]             │
      │ Return requests (as seller)                             │
      │ Orders where seller_id = user.id AND status =           │
      │ 'return_requested'                                       │
@@ -121,9 +136,8 @@ High-level flow of the app (auth, tabs, and main user journeys).
      ┌─────────────────────────────────────────────────────────┐
      │ My purchases                                            │
      │ Orders where buyer_id = user.id                         │
-     │   status: completed | return_requested |                 │
-     │           return_approved | return_rejected            │
-     │   If completed and ≤ 7 days → "Request return"         │
+     │   "I have received this book" → status = 'delivered'    │
+     │   If delivered ≤ 7 days ago → "Request return"         │
      │     → requestReturn(orderId) → status = 'return_requested'│
      └─────────────────────────────────────────────────────────┘
 ```
@@ -134,7 +148,7 @@ High-level flow of the app (auth, tabs, and main user journeys).
 
 | Route    | From              | Content                    |
 |----------|-------------------|----------------------------|
-| `/terms` | Signup, Profile, Checkout footer | Terms & Conditions + Return policy |
+| `/terms` | Signup, Profile | Terms & Conditions + Return policy |
 | `/about` | Profile           | What is Bibliothek, why, what we care about |
 | `/faq`   | Profile           | Accordion FAQs              |
 | `/orders`| Profile "My Orders" | Orders list, return request, approve/reject |
@@ -150,8 +164,8 @@ High-level flow of the app (auth, tabs, and main user journeys).
      │ login       │     │ wishlist    │     │  books     │
      │ signup      │     │ fetchBooks  │     │  reviews   │
      │ logout      │     │ addBook     │     │  orders    │
-     │ updateName  │     │ deleteBook  │     │  storage   │
-     │ updateLoc   │     │ markAsSold  │     │  (images)  │
+     │ updateProfile     │ deleteBook  │     │  storage   │
+     │ resetPassword     │ markAsSold  │     │  (images)  │
      └─────────────┘     │ getReviews  │     └─────────────┘
                         │ addReview   │
                         │ getOrders  │
@@ -172,15 +186,15 @@ High-level flow of the app (auth, tabs, and main user journeys).
         │                         │
         │                    Home: list → /book/[id]
         │                         │
-        │                    Book: Buy Now → /checkout/[id]
+        │                    Book: Request to buy or rent
         │                         │         Reviews, Wishlist, Seller actions
-        │                    Checkout: Confirm → order + markAsSold → Home
+        │                    Seller accepts or declines → chat and handover
         │                         │
         │                    Profile: My Orders → /orders
         │                         │             About, FAQ, Terms, Logout
         │                    Orders: Request return (buyer), Approve/Reject (seller)
         │
-        └── Terms link on signup; Terms link on checkout footer
+        └── Terms link on signup
 ```
 
 You can open `docs/FLOW.md` in the repo or any Mermaid-supported viewer to see the diagrams rendered.
