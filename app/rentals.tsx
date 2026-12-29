@@ -1,9 +1,8 @@
 import { useAuth } from "@/src/context/AuthContext";
 import { useBooks } from "@/src/context/BookContext";
-import { supabase } from "@/src/lib/supabaseClient";
 import type { Rental, RentalStatus } from "@/src/types/models";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -63,12 +62,6 @@ export default function RentalsScreen() {
   useEffect(() => {
     load();
   }, [load]);
-
-  useFocusEffect(
-    useCallback(() => {
-      supabase.functions.invoke("send-rental-reminders").catch(() => {});
-    }, [])
-  );
 
   if (!user) {
     return (

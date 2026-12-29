@@ -1,5 +1,6 @@
 // Find rentals due in 1-2 days and send push reminder to buyer.
-// Requires: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+// Meant for a daily schedule, not for the app: callers must send the CRON_SECRET header.
+// Requires: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
@@ -11,6 +12,14 @@ const corsHeaders = {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+
+  const cronSecret = Deno.env.get("CRON_SECRET");
+  if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+    return new Response(JSON.stringify({ error: "Not allowed" }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");

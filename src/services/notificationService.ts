@@ -1,4 +1,5 @@
 import Constants, { ExecutionEnvironment } from "expo-constants";
+import { Platform } from "react-native";
 import { supabase } from "../lib/supabaseClient";
 
 export async function registerForPushNotificationsAsync(
@@ -19,6 +20,14 @@ export async function registerForPushNotificationsAsync(
       shouldSetBadge: true,
     }),
   });
+
+  // Android shows the permission prompt only once a channel exists.
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "Messages",
+      importance: Notifications.AndroidImportance.HIGH,
+    });
+  }
 
   const { status: existing } = await Notifications.getPermissionsAsync();
   let final = existing;

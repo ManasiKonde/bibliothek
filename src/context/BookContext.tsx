@@ -499,7 +499,11 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     };
     if (bookTitle != null && bookTitle !== "") payload.book_title = bookTitle;
 
-    const { error } = await supabase.from("messages").insert(payload);
+    const { data: sent, error } = await supabase
+      .from("messages")
+      .insert(payload)
+      .select("id")
+      .single();
 
     if (error) {
       console.error("Send message error:", error.message);
@@ -508,12 +512,7 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
 
     supabase.functions
       .invoke("send-message-notification", {
-        body: {
-          to_user_id: toUserId,
-          sender_name: user.name ?? "Someone",
-          text: clean,
-          book_title: bookTitle ?? undefined,
-        },
+        body: { message_id: sent.id },
       })
       .then(({ error: fnErr }) => {
         if (fnErr) console.warn("Push notification failed:", fnErr.message);
