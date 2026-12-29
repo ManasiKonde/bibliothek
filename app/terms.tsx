@@ -48,7 +48,9 @@ export default function Terms() {
           <Text style={styles.text}>
             You may request a return within 7 days of delivery if the book
             condition does not match the listing (e.g. damage not described,
-            wrong edition, or missing pages noted in the listing). To request a
+            wrong edition, or missing pages not noted in the listing). The 7
+            days start when you confirm you have received the book or the
+            seller marks it as delivered, whichever comes first. To request a
             return, go to Profile, open &quot;My Orders&quot;, and tap &quot;Request return&quot; on
             the order. The seller may approve or reject the request. If
             approved, you and the seller are responsible for arranging the

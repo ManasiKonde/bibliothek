@@ -22,7 +22,7 @@ const FAQS = [
   },
   {
     q: "Can I return a book?",
-    a: "For orders placed in the app, open Profile, then My Orders, and tap Request return within 7 days of the order. The seller can approve or reject it. Refunds and return shipping are between you and the seller.",
+    a: "For orders placed in the app, open Profile, then My Orders, and tap I have received this book when it arrives. You can then request a return within 7 days of delivery. The seller can approve or reject it. Refunds and return shipping are between you and the seller.",
   },
 ];
 

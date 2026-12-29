@@ -144,6 +144,7 @@ function mapRowToOrder(row: Record<string, unknown>): Order {
     status: (row.status as OrderStatus) ?? "completed",
     return_reason: row.return_reason != null ? String(row.return_reason) : undefined,
     created_at: String(row.created_at ?? ""),
+    delivered_at: row.delivered_at != null ? String(row.delivered_at) : undefined,
     delivery_address: row.delivery_address != null ? String(row.delivery_address) : undefined,
     delivery_city: row.delivery_city != null ? String(row.delivery_city) : undefined,
     delivery_pincode: row.delivery_pincode != null ? String(row.delivery_pincode) : undefined,
@@ -427,7 +428,7 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
       .from("orders")
       .update(payload)
       .eq("id", orderId)
-      .in("status", ["completed", "confirmed", "shipped", "delivered"])
+      .eq("status", "delivered")
       .select("id");
     if (error || !data.length) {
       console.error("Request return error:", error?.message ?? "no change");
@@ -605,12 +606,13 @@ export function BookProvider({ children }: { children: React.ReactNode }) {
     orderId: string,
     status: "shipped" | "delivered"
   ): Promise<boolean> => {
-    const prev = status === "shipped" ? "confirmed" : "shipped";
+    // The database decides who may make each change.
+    const from = status === "shipped" ? ["confirmed"] : ["completed", "confirmed", "shipped"];
     const { data, error } = await supabase
       .from("orders")
       .update({ status })
       .eq("id", orderId)
-      .eq("status", prev)
+      .in("status", from)
       .select("id");
     if (error || !data.length) {
       console.error("Update order status error:", error?.message ?? "no change");

@@ -41,18 +41,20 @@ function statusLabel(status: OrderStatus): string {
   }
 }
 
-function getTimelineSteps(status: OrderStatus): OrderStatus[] {
+function getTimelineSteps({ status, delivered_at }: Order): OrderStatus[] {
+  const arrived: OrderStatus[] = delivered_at ? ["delivered"] : [];
   switch (status) {
     case "shipped":
       return ["confirmed", "shipped"];
     case "delivered":
-      return ["confirmed", "shipped", "delivered"];
-    // A return can start at any point, so do not claim the book was shipped or delivered.
+      // The buyer can confirm arrival without the seller marking it shipped.
+      return ["confirmed", "delivered"];
+    // Older returns have no delivery date, so do not claim the book was delivered.
     case "return_requested":
-      return ["confirmed", "return_requested"];
+      return ["confirmed", ...arrived, "return_requested"];
     case "return_approved":
     case "return_rejected":
-      return ["confirmed", "return_requested", status];
+      return ["confirmed", ...arrived, "return_requested", status];
     default:
       return ["confirmed"];
   }
@@ -121,7 +123,7 @@ export default function OrderDetailScreen() {
     );
   }
 
-  const timelineSteps = getTimelineSteps(order.status);
+  const timelineSteps = getTimelineSteps(order);
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -168,7 +170,10 @@ export default function OrderDetailScreen() {
           {timelineSteps.map((status, idx) => (
             <View key={status} style={styles.timelineRow}>
               <View style={[styles.timelineDot, idx < timelineSteps.length - 1 && styles.timelineDotLine]} />
-              <Text style={styles.timelineLabel}>{statusLabel(status)}</Text>
+              <Text style={styles.timelineLabel}>
+                {statusLabel(status)}
+                {status === "delivered" && order.delivered_at ? ` on ${formatDate(order.delivered_at)}` : ""}
+              </Text>
             </View>
           ))}
         </View>

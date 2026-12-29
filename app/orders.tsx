@@ -20,19 +20,23 @@ import { SafeAreaView } from "react-native-safe-area-context";
 const RETURN_DAYS = 7;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-const RETURNABLE_STATUSES: Order["status"][] = [
-  "completed",
-  "confirmed",
-  "shipped",
-  "delivered",
-];
+/** The last moment a return can be requested, or null if the book has not arrived. */
+function returnDeadline(order: Order): Date | null {
+  if (order.status !== "delivered") return null;
+  // Orders delivered before delivery dates were saved fall back to the order date.
+  const start = new Date(order.delivered_at ?? order.created_at).getTime();
+  return new Date(start + RETURN_DAYS * MS_PER_DAY);
+}
 
 function canRequestReturn(order: Order): boolean {
-  if (!RETURNABLE_STATUSES.includes(order.status)) return false;
-  const created = new Date(order.created_at).getTime();
-  const now = Date.now();
-  return now - created <= RETURN_DAYS * MS_PER_DAY;
+  const deadline = returnDeadline(order);
+  return deadline != null && Date.now() <= deadline.getTime();
 }
+
+function awaitingArrival(order: Order): boolean {
+  return ["completed", "confirmed", "shipped"].includes(order.status);
+}
+
 
 function formatDate(s: string): string {
   if (!s) return "";
@@ -140,6 +144,20 @@ export default function OrdersScreen() {
       else Alert.alert("Error", "Could not update order status.");
     },
     [updateOrderStatus, load]
+  );
+
+  const onConfirmReceived = useCallback(
+    (order: Order) => {
+      Alert.alert(
+        "Have you received this book?",
+        `This marks "${order.book_title}" as delivered. You can then request a return for ${RETURN_DAYS} days.`,
+        [
+          { text: "Not yet", style: "cancel" },
+          { text: "Yes, I have it", onPress: () => onMarkShippedOrDelivered(order.id, "delivered") },
+        ]
+      );
+    },
+    [onMarkShippedOrDelivered]
   );
 
   const onApproveReject = useCallback(
@@ -292,8 +310,24 @@ export default function OrdersScreen() {
               <Text style={styles.muted}>
                 {formatDate(o.created_at)} · {statusLabel(o.status)}
               </Text>
+              {awaitingArrival(o) ? (
+                <Pressable
+                  style={[
+                    styles.smallBtn,
+                    styles.shipBtn,
+                    actioningId === o.id && styles.btnDisabled,
+                  ]}
+                  disabled={!!actioningId}
+                  onPress={() => onConfirmReceived(o)}
+                >
+                  <Text style={styles.smallBtnText}>I have received this book</Text>
+                </Pressable>
+              ) : null}
               {canRequestReturn(o) ? (
                 <View style={styles.returnSection}>
+                  <Text style={styles.pendingText}>
+                    You can request a return until {returnDeadline(o)?.toLocaleDateString()}.
+                  </Text>
                   {returnOrderId === o.id ? (
                     <>
                       <Text style={styles.returnReasonLabel}>Why do you want to return?</Text>
@@ -405,7 +439,7 @@ const styles = StyleSheet.create({
   approveBtn: { backgroundColor: "#2E5E4E" },
   rejectBtn: { backgroundColor: "#6b7280" },
   smallBtnText: { color: "white", fontWeight: "800", fontSize: 13 },
-  returnSection: { marginTop: 10 },
+  returnSection: { marginTop: 4, gap: 8 },
   returnReasonLabel: { fontSize: 13, fontWeight: "700", color: "#0F3D3E", marginTop: 6, marginBottom: 6 },
   returnReasonInput: {
     backgroundColor: "#f5f1e8",

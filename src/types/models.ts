@@ -138,6 +138,8 @@ export type Order = {
   status: OrderStatus;
   return_reason?: string;
   created_at: string;
+  /** Set by the database when the order is marked delivered. */
+  delivered_at?: string;
   delivery_address?: string;
   delivery_city?: string;
   delivery_pincode?: string;
